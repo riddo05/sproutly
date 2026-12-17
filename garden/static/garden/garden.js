@@ -91,4 +91,12 @@
     el.innerHTML = g;
     el.querySelectorAll(".pl").forEach(p => p.onclick = () => opts.onPlant && opts.onPlant(+p.dataset.id));
   };
+
+  window.highlightStudyNext = function (el) {
+    const ring = el.querySelector(".ring");
+    if (ring) {
+      ring.scrollIntoView({ behavior: "smooth", block: "center" });
+      ring.style.opacity = "1";
+    }
+  };
 })();

@@ -1,0 +1,1634 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from './api'
+import GardenScene from './components/GardenScene'
+
+const ALL_ROUTES = [
+  { id: 'today', path: '/', label: 'Today' },
+  { id: 'garden', path: '/garden', label: 'Garden' },
+  { id: 'focus', path: '/focus', label: 'Focus' },
+  { id: 'teach', path: '/teach', label: 'Teach' },
+  { id: 'progress', path: '/progress', label: 'Progress' },
+  { id: 'subjects', path: '/subjects', label: 'Subjects' },
+  { id: 'work', path: '/work', label: 'My work' },
+  { id: 'settings', path: '/settings', label: 'Settings' },
+]
+
+const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work']
+
+const PATH_TO_VIEW = Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id]))
+const VIEW_TO_PATH = Object.fromEntries(ALL_ROUTES.map((item) => [item.id, item.path]))
+
+function getViewFromLocation() {
+  const raw = window.location.pathname.replace(/\/+$/, '') || '/'
+  return PATH_TO_VIEW[raw] || 'today'
+}
+
+/* Custom Sproutly seedling mark matching user's uploaded icon */
+function BrandLogo() {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      <path
+        fill="#ffffff"
+        d="M24 6 H28 C42 6 50 18 50 32 V46 C34 45 24 35 24 22 Z"
+      />
+      <path
+        fill="#b6f263"
+        d="M52 45 C52 33 60 23 76 23 C75 35 66 44 52 45 Z"
+      />
+      <path
+        fill="#ffffff"
+        d="M47 48 C33 49 26 59 26 70 C26 81 36 88 50 95 C64 88 74 81 74 70 C74 59 67 49 52 48 V66 H47 Z"
+      />
+    </svg>
+  )
+}
+
+function SproutOutlineIcon() {
+  return (
+    <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+      <path d="M24 6 H28 C42 6 50 18 50 32 V46 C34 45 24 35 24 22 Z" />
+      <path d="M52 45 C52 33 60 23 76 23 C75 35 66 44 52 45 Z" />
+      <path d="M47 48 C33 49 26 59 26 70 C26 81 36 88 50 95 C64 88 74 81 74 70 C74 59 67 49 52 48 V66 H47 Z" />
+    </svg>
+  )
+}
+
+function SignOutIcon() {
+  return (
+    <svg fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6A2.25 2.25 0 0 0 5.25 5.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"
+      />
+    </svg>
+  )
+}
+
+function DropletIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M10 2.5 C14 7.5 15.5 10.8 15.5 13 C15.5 16 13 18 10 18 C7 18 4.5 16 4.5 13 C4.5 10.8 6 7.5 10 2.5Z"
+        fill="#2246c4"
+        stroke="#161f18"
+        strokeWidth="1.3"
+      />
+    </svg>
+  )
+}
+
+function ClockIcon() {
+  return (
+    <svg fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.25" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5v4.75l3 1.75" />
+    </svg>
+  )
+}
+
+function ChatIcon() {
+  return (
+    <svg fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3.75h5.25M21 12c0 4.418-4.03 8-9 8a9.86 9.86 0 0 1-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8Z" />
+    </svg>
+  )
+}
+
+function DownloadIcon() {
+  return (
+    <svg fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+    </svg>
+  )
+}
+
+function MobileNavIcon({ id }) {
+  if (id === 'today') {
+    return (
+      <svg fill="none" stroke="currentColor" strokeWidth="1.85" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5 12 3l9 7.5M5.25 9.75V20.25h13.5V9.75" />
+      </svg>
+    )
+  }
+  if (id === 'garden') return <SproutOutlineIcon />
+  if (id === 'focus') return <ClockIcon />
+  if (id === 'teach') return <ChatIcon />
+  return (
+    <svg fill="none" stroke="currentColor" strokeWidth="1.85" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+    </svg>
+  )
+}
+
+function formatClock(seconds) {
+  const m = String(Math.floor(seconds / 60)).padStart(2, '0')
+  const s = String(seconds % 60).padStart(2, '0')
+  return `${m}:${s}`
+}
+
+function getInitials(user) {
+  const source = (user?.profile?.display_name || user?.username || 'S').trim()
+  const parts = source.split(/[\s_.-]+/).filter(Boolean)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return source.slice(0, 2).toUpperCase()
+}
+
+function useEmailAvatar(email, explicitUrl) {
+  const [url, setUrl] = useState(explicitUrl || null)
+
+  useEffect(() => {
+    if (explicitUrl) {
+      setUrl(explicitUrl)
+      return
+    }
+    const clean = (email || '').trim().toLowerCase()
+    if (!clean || !window.crypto?.subtle) {
+      setUrl(null)
+      return
+    }
+    let cancelled = false
+    const data = new TextEncoder().encode(clean)
+    window.crypto.subtle
+      .digest('SHA-256', data)
+      .then((buf) => {
+        if (cancelled) return
+        const hash = Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('')
+        setUrl(`https://www.gravatar.com/avatar/${hash}?d=404&s=96`)
+      })
+      .catch(() => {
+        if (!cancelled) setUrl(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [email, explicitUrl])
+
+  return url
+}
+
+function AvatarMenu({ user, onNavigate, onLogout }) {
+  const [open, setOpen] = useState(false)
+  const [imgFailed, setImgFailed] = useState(false)
+  const wrapRef = useRef(null)
+  const avatarUrl = useEmailAvatar(user?.email, user?.profile?.avatar_url)
+
+  useEffect(() => {
+    setImgFailed(false)
+  }, [avatarUrl])
+
+  useEffect(() => {
+    if (!open) return
+    function onDocClick(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const initials = getInitials(user)
+  const showImg = avatarUrl && !imgFailed
+
+  return (
+    <div className="avatar-menu-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        className="avatar-trigger"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu for ${user?.username}`}
+        title={user?.email || `@${user?.username}`}
+      >
+        {showImg ? (
+          <img
+            src={avatarUrl}
+            alt={user?.profile?.display_name || user?.username}
+            onError={() => setImgFailed(true)}
+          />
+        ) : (
+          <span>{initials}</span>
+        )}
+      </button>
+
+      {open && (
+        <div className="avatar-dropdown" role="menu">
+          <div className="avatar-dropdown-head">
+            <span className="avatar-dropdown-thumb" aria-hidden="true">
+              {showImg ? <img src={avatarUrl} alt="" /> : initials}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <p className="avatar-dropdown-name">
+                {user?.profile?.display_name || user?.username}
+              </p>
+              <p className="avatar-dropdown-email">
+                {user?.email || `@${user?.username}`}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            className="avatar-menu-item"
+            onClick={() => { setOpen(false); onNavigate('progress') }}
+          >
+            <span>Progress</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="avatar-menu-item"
+            onClick={() => { setOpen(false); onNavigate('subjects') }}
+          >
+            <span>Subjects</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="avatar-menu-item"
+            onClick={() => { setOpen(false); onNavigate('settings') }}
+          >
+            <span>Settings</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="avatar-menu-item danger"
+            onClick={() => { setOpen(false); onLogout() }}
+          >
+            <SignOutIcon />
+            <span>Sign out</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function App() {
+  const [authLoading, setAuthLoading] = useState(true)
+  const [user, setUser] = useState(null)
+  const [view, setView] = useState(() => getViewFromLocation())
+  const [authMode, setAuthMode] = useState('login')
+  const [flash, setFlash] = useState(null)
+
+  const [dashboard, setDashboard] = useState(null)
+  const [subjectsData, setSubjectsData] = useState({ subjects: [], topics: [] })
+  const [tasks, setTasks] = useState([])
+  const [progressData, setProgressData] = useState(null)
+
+  const [selectedTopicId, setSelectedTopicId] = useState('')
+  const [twoMinCheck, setTwoMinCheck] = useState(false)
+  const [popId, setPopId] = useState(null)
+  const [highlightNext, setHighlightNext] = useState(false)
+
+  const [authForm, setAuthForm] = useState({ username: '', email: '', password: '' })
+  const [authBusy, setAuthBusy] = useState(false)
+
+  const [subjectForm, setSubjectForm] = useState({ name: '', exam_date: '' })
+  const [topicForm, setTopicForm] = useState({ subject_id: '', name: '', keywords: '' })
+  const [taskForm, setTaskForm] = useState({ title: '', subject_id: '', due_date: '' })
+
+  const [timerSeconds, setTimerSeconds] = useState(0)
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [pausedByTab, setPausedByTab] = useState(false)
+  const [timerStatus, setTimerStatus] = useState('Pauses automatically when you switch tabs.')
+
+  const [teachText, setTeachText] = useState('')
+  const [teachResult, setTeachResult] = useState(null)
+  const [teachBusy, setTeachBusy] = useState(false)
+
+  const [profileForm, setProfileForm] = useState({
+    display_name: '',
+    study_track: '',
+    daily_study_goal_minutes: 120,
+    location: '',
+    bio: '',
+    email: '',
+  })
+  const [settingsForm, setSettingsForm] = useState({
+    focus_minutes_default: 25,
+    break_minutes_default: 5,
+    compact_dashboard: false,
+    email_notifications_enabled: true,
+  })
+
+  const navigate = useCallback((nextView) => {
+    const targetPath = VIEW_TO_PATH[nextView] || '/'
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ view: nextView }, '', targetPath)
+    }
+    setView(nextView)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
+
+  function handleNavClick(e, targetView) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    navigate(targetView)
+  }
+
+  useEffect(() => {
+    function onPopState() {
+      setView(getViewFromLocation())
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => {
+    if (!user) {
+      document.title = 'Sproutly — Study planner and living memory garden'
+      return
+    }
+    const current = ALL_ROUTES.find((n) => n.id === view)
+    document.title = `${current ? current.label : 'Today'} — Sproutly`
+  }, [user, view])
+
+  const showFlash = useCallback((text, tone = 'info') => {
+    setFlash({ text, tone })
+  }, [])
+
+  const syncUserForms = useCallback((u) => {
+    if (!u) return
+    setProfileForm({
+      display_name: u.profile?.display_name || '',
+      study_track: u.profile?.study_track || '',
+      daily_study_goal_minutes: u.profile?.daily_study_goal_minutes || 120,
+      location: u.profile?.location || '',
+      bio: u.profile?.bio || '',
+      email: u.email || '',
+    })
+    setSettingsForm({
+      focus_minutes_default: u.settings?.focus_minutes_default || 25,
+      break_minutes_default: u.settings?.break_minutes_default || 5,
+      compact_dashboard: Boolean(u.settings?.compact_dashboard),
+      email_notifications_enabled: Boolean(u.settings?.email_notifications_enabled),
+    })
+  }, [])
+
+  const loadAllData = useCallback(async () => {
+    const [dash, subj, tsk, prog] = await Promise.all([
+      api.dashboard(),
+      api.subjects(),
+      api.tasks(),
+      api.progress(),
+    ])
+    setDashboard(dash)
+    setSubjectsData(subj)
+    setTasks(tsk.tasks || [])
+    setProgressData(prog)
+    if (subj.topics?.length && !selectedTopicId) {
+      setSelectedTopicId(String(subj.topics[0].id))
+    }
+    if (subj.subjects?.length && !topicForm.subject_id) {
+      setTopicForm((prev) => ({ ...prev, subject_id: String(subj.subjects[0].id) }))
+    }
+  }, [selectedTopicId, topicForm.subject_id])
+
+  useEffect(() => {
+    let mounted = true
+    api
+      .me()
+      .then((res) => {
+        if (!mounted) return
+        if (res.authenticated && res.user) {
+          setUser(res.user)
+          syncUserForms(res.user)
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setAuthLoading(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [syncUserForms])
+
+  useEffect(() => {
+    if (user) {
+      loadAllData().catch((err) => showFlash(err.message, 'error'))
+    }
+  }, [user, loadAllData, showFlash])
+
+  useEffect(() => {
+    if (!timerRunning) return
+    const id = setInterval(() => setTimerSeconds((s) => s + 1), 1000)
+    return () => clearInterval(id)
+  }, [timerRunning])
+
+  useEffect(() => {
+    function onVisibility() {
+      if (document.hidden && timerRunning) {
+        setPausedByTab(true)
+        setTimerRunning(false)
+        setTimerStatus('Paused while tab is hidden.')
+      } else if (!document.hidden && pausedByTab) {
+        setPausedByTab(false)
+        setTimerRunning(true)
+        setTimerStatus('Focusing now.')
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [timerRunning, pausedByTab])
+
+  function openTeachForTopic(topicId, isCheck = false) {
+    setSelectedTopicId(String(topicId))
+    setTwoMinCheck(isCheck)
+    setTeachResult(null)
+    navigate('teach')
+  }
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault()
+    setAuthBusy(true)
+    setFlash(null)
+    try {
+      const res =
+        authMode === 'login'
+          ? await api.login({ username: authForm.username, password: authForm.password })
+          : await api.register({
+              username: authForm.username,
+              email: authForm.email,
+              password1: authForm.password,
+              password2: authForm.password,
+            })
+      setUser(res.user)
+      syncUserForms(res.user)
+      navigate('today')
+      setAuthForm({ username: '', email: '', password: '' })
+      showFlash(authMode === 'login' ? 'Signed in.' : 'Account created.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await api.logout()
+      setUser(null)
+      setDashboard(null)
+      setSubjectsData({ subjects: [], topics: [] })
+      setTasks([])
+      setProgressData(null)
+      setFlash(null)
+      navigate('today')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleNextDay() {
+    try {
+      await api.nextDay()
+      await loadAllData()
+      showFlash('Simulated +1 day.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleAddSubject(e) {
+    e.preventDefault()
+    try {
+      const created = await api.createSubject(subjectForm)
+      setSubjectForm({ name: '', exam_date: '' })
+      setTopicForm((prev) => ({ ...prev, subject_id: String(created.id) }))
+      await loadAllData()
+      showFlash(`Added "${created.name}".`)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleAddTopic(e) {
+    e.preventDefault()
+    try {
+      const created = await api.createTopic(topicForm)
+      setTopicForm((prev) => ({ ...prev, name: '', keywords: '' }))
+      setSelectedTopicId(String(created.id))
+      await loadAllData()
+      showFlash(`Added "${created.name}".`)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleAddTask(e) {
+    e.preventDefault()
+    try {
+      await api.createTask(taskForm)
+      setTaskForm({ title: '', subject_id: '', due_date: '' })
+      await loadAllData()
+      showFlash('Task saved.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleToggleTask(taskId) {
+    try {
+      await api.toggleTask(taskId)
+      await loadAllData()
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleStopFocus() {
+    const topicId = selectedTopicId || subjectsData.topics?.[0]?.id
+    if (!topicId) return
+    setTimerRunning(false)
+    setPausedByTab(false)
+    try {
+      await api.logFocus({ topic_id: Number(topicId), focused_seconds: timerSeconds })
+      setTimerSeconds(0)
+      setTimerStatus('Pauses automatically when you switch tabs.')
+      await loadAllData()
+      openTeachForTopic(topicId, true)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleTeachSubmit(e) {
+    e.preventDefault()
+    const topicId = selectedTopicId || subjectsData.topics?.[0]?.id
+    if (!topicId || !teachText.trim()) return
+    setTeachBusy(true)
+    try {
+      const res = await api.teach({ topic_id: Number(topicId), student_text: teachText })
+      setTeachResult(res)
+      setPopId(res.pop_id)
+      await loadAllData()
+    } catch (err) {
+      showFlash(err.message, 'error')
+    } finally {
+      setTeachBusy(false)
+    }
+  }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault()
+    try {
+      const res = await api.updateProfile(profileForm)
+      setUser(res.user)
+      syncUserForms(res.user)
+      showFlash('Profile saved.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleSaveSettings(e) {
+    e.preventDefault()
+    try {
+      const res = await api.updateSettings(settingsForm)
+      setUser(res.user)
+      syncUserForms(res.user)
+      showFlash('Preferences saved.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="site-shell">
+        <main id="main-content" className="page-main">
+          <div className="content-container">
+            <p className="record-meta">Loading Sproutly…</p>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  const gardenHealth = dashboard?.garden?.health ?? 1
+  const gardenHealthLabel =
+    gardenHealth > 0.66 ? 'Thriving' : gardenHealth > 0.4 ? 'Review soon' : 'Wilting'
+  const primaryNavItems = PRIMARY_NAV_IDS.map((id) => ALL_ROUTES.find((r) => r.id === id))
+
+  return (
+    <div className="site-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
+      <header className="site-header">
+        <div className="content-container header-bar">
+          <a href="/" className="brand-link" onClick={(e) => handleNavClick(e, 'today')}>
+            <span className="brand-mark">
+              <BrandLogo />
+            </span>
+            <span>Sproutly</span>
+          </a>
+
+          {user && (
+            <nav className="primary-navigation" aria-label="Main navigation">
+              <ul className="nav-list">
+                {primaryNavItems.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={item.path}
+                      className="nav-anchor"
+                      aria-current={view === item.id ? 'page' : undefined}
+                      onClick={(e) => handleNavClick(e, item.id)}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          <div className="header-utility">
+            {user ? (
+              <AvatarMenu user={user} onNavigate={navigate} onLogout={handleLogout} />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="nav-anchor"
+                  style={{ background: 'none', cursor: 'pointer' }}
+                  onClick={() => setAuthMode('login')}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  className="btn-accent btn-sm"
+                  onClick={() => setAuthMode('register')}
+                >
+                  Create account
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" className={user && view === 'garden' ? 'pure-garden-main' : 'page-main'}>
+        <div className={user && view === 'garden' ? 'content-container' : 'content-container stack-lg'}>
+          {flash && (
+            <div
+              className={`notice ${flash.tone === 'error' ? 'error' : ''}`}
+              role={flash.tone === 'error' ? 'alert' : 'status'}
+              aria-live={flash.tone === 'error' ? 'assertive' : 'polite'}
+            >
+              <span>{flash.text}</span>
+              <button
+                type="button"
+                className="notice-close"
+                onClick={() => setFlash(null)}
+                aria-label="Dismiss notification"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          {!user ? (
+            <div>
+              <section className="landing-hero" aria-labelledby="landing-title">
+                <div className="stack-md">
+                  <h1 id="landing-title" className="hero-display">
+                    Study planner built like a living garden
+                  </h1>
+                  <p className="hero-copy">
+                    Organize topics, run focus blocks that pause when you leave the tab, and explain ideas back to Bleep so your memory stays fresh.
+                  </p>
+                  <div className="action-row">
+                    <span className="status-badge healthy">Django session auth</span>
+                    <span className="status-badge info">Isometric meadow garden</span>
+                  </div>
+                </div>
+
+                <section className="panel stack-md" aria-labelledby="auth-heading">
+                  <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
+                    <h2 id="auth-heading" className="section-heading">
+                      {authMode === 'login' ? 'Sign in' : 'Create account'}
+                    </h2>
+                    <button
+                      type="button"
+                      className="inline-link"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: '0.84rem' }}
+                      onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                    >
+                      {authMode === 'login' ? 'Need an account?' : 'Have an account?'}
+                    </button>
+                  </div>
+
+                  <form className="form-stack" onSubmit={handleAuthSubmit}>
+                    <div className="field">
+                      <label htmlFor="auth-username">
+                        {authMode === 'login' ? 'Username or email' : 'Username'}
+                      </label>
+                      <input
+                        id="auth-username"
+                        type="text"
+                        required
+                        className="form-control"
+                        autoComplete="username"
+                        placeholder={authMode === 'login' ? 'student_sam' : 'choose_username'}
+                        value={authForm.username}
+                        onChange={(e) => setAuthForm((p) => ({ ...p, username: e.target.value }))}
+                      />
+                    </div>
+
+                    {authMode === 'register' && (
+                      <div className="field">
+                        <label htmlFor="auth-email">Email address</label>
+                        <input
+                          id="auth-email"
+                          type="email"
+                          required
+                          className="form-control"
+                          autoComplete="email"
+                          placeholder="you@university.edu"
+                          value={authForm.email}
+                          onChange={(e) => setAuthForm((p) => ({ ...p, email: e.target.value }))}
+                        />
+                      </div>
+                    )}
+
+                    <div className="field">
+                      <label htmlFor="auth-password">Password</label>
+                      <input
+                        id="auth-password"
+                        type="password"
+                        required
+                        className="form-control"
+                        autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                        placeholder="Enter password"
+                        value={authForm.password}
+                        onChange={(e) => setAuthForm((p) => ({ ...p, password: e.target.value }))}
+                      />
+                    </div>
+
+                    <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={authBusy}>
+                      {authBusy ? 'Please wait…' : authMode === 'login' ? 'Sign in' : 'Create account'}
+                    </button>
+                  </form>
+
+                  <p className="field-hint">
+                    Demo: <code>student_sam</code> / <code>sproutly123</code>
+                  </p>
+                </section>
+              </section>
+
+              <section className="open-columns" aria-label="How Sproutly works">
+                <div className="open-column stack-sm">
+                  <h2 className="sub-heading">1. Living topics</h2>
+                  <p className="record-meta">
+                    Every topic sprouts on your isometric meadow and grows taller as you review it.
+                  </p>
+                </div>
+                <div className="open-column stack-sm">
+                  <h2 className="sub-heading">2. Overdue weeds</h2>
+                  <p className="record-meta">
+                    Unfinished homework past its due date appears as weeds along the meadow edge.
+                  </p>
+                </div>
+                <div className="open-column stack-sm">
+                  <h2 className="sub-heading">3. Teach Bleep</h2>
+                  <p className="record-meta">
+                    Explain any topic in your own words to score recall and water drooping plants.
+                  </p>
+                </div>
+              </section>
+            </div>
+          ) : (
+            <>
+              {view === 'today' && (
+                <div className="stack-lg">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">Today</h1>
+                      <p className="page-lead">
+                        Ranked by recall freshness and upcoming deadlines.
+                      </p>
+                    </div>
+                    <div className="action-row">
+                      <a href="/focus" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'focus')}>
+                        <ClockIcon />
+                        <span>Focus</span>
+                      </a>
+                      <a href="/teach" className="btn-accent btn-sm" onClick={(e) => handleNavClick(e, 'teach')}>
+                        <ChatIcon />
+                        <span>Teach Bleep</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <dl className="kpi-strip">
+                    <div className="kpi-tile highlight">
+                      <dt>Focus this week</dt>
+                      <dd>{dashboard?.week_minutes ?? 0} min</dd>
+                    </div>
+                    <div className="kpi-tile">
+                      <dt>Tasks done</dt>
+                      <dd>
+                        {dashboard?.tasks_done ?? 0} / {dashboard?.tasks_total ?? 0}
+                      </dd>
+                    </div>
+                    <div className="kpi-tile">
+                      <dt>Garden health</dt>
+                      <dd>{Math.round(gardenHealth * 100)}%</dd>
+                    </div>
+                  </dl>
+
+                  <section className="panel stack-sm" aria-labelledby="priorities-heading">
+                    <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                      <h2 id="priorities-heading" className="section-heading">Priority queue</h2>
+                      <div className="action-row">
+                        <span className="status-badge info">
+                          {dashboard?.today_items?.length ?? 0} queued
+                        </span>
+                        <a href="/progress" className="inline-link" style={{ fontSize: '0.82rem' }} onClick={(e) => handleNavClick(e, 'progress')}>
+                          Progress
+                        </a>
+                      </div>
+                    </div>
+
+                    {dashboard?.today_items?.length ? (
+                      <ul className="record-list">
+                        {dashboard.today_items.map((item, idx) => (
+                          <li key={idx} className="spread-row">
+                            <div>
+                              <p className="record-title">{item.title}</p>
+                              <p className="record-meta">{item.reason}</p>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              onClick={() =>
+                                item.topic_id
+                                  ? openTeachForTopic(item.topic_id)
+                                  : navigate(item.action_view || 'work')
+                              }
+                            >
+                              {item.topic_id ? 'Teach' : 'Open'}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="record-meta">
+                        Nothing urgent today. Your plants are healthy and all tasks are caught up.
+                      </p>
+                    )}
+                  </section>
+
+                  <section className="garden-section stack-sm" aria-labelledby="home-garden-heading">
+                    <div className="spread-row">
+                      <h2 id="home-garden-heading" className="section-heading">Study garden</h2>
+                      <div className="action-row">
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => setHighlightNext(true)}
+                        >
+                          <DropletIcon />
+                          <span>Study next</span>
+                        </button>
+                        <a
+                          href="/garden"
+                          className="btn-secondary btn-sm"
+                          onClick={(e) => handleNavClick(e, 'garden')}
+                        >
+                          Expand
+                        </a>
+                      </div>
+                    </div>
+
+                    <GardenScene
+                      data={dashboard?.garden}
+                      popId={popId}
+                      highlightNext={highlightNext}
+                      onPlant={(id) => openTeachForTopic(id)}
+                    />
+
+                    {highlightNext && dashboard?.garden?.why && (
+                      <div className="notice" role="status">
+                        <span>{dashboard.garden.why}</span>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              )}
+
+              {view === 'garden' && (
+                <GardenScene
+                  data={dashboard?.garden}
+                  popId={popId}
+                  highlightNext={false}
+                  pure={true}
+                  onPlant={(id) => openTeachForTopic(id)}
+                />
+              )}
+
+              {view === 'focus' && (
+                <div style={{ maxWidth: '560px', margin: '0 auto', width: '100%' }} className="stack-md">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">Focus timer</h1>
+                      <p className="page-lead">
+                        Auto-pauses when you leave this tab.
+                      </p>
+                    </div>
+                  </div>
+
+                  {subjectsData.topics?.length ? (
+                    <section className="panel stack-md" aria-label="Focus session controls">
+                      <div className="field">
+                        <label htmlFor="focus-topic">Topic</label>
+                        <select
+                          id="focus-topic"
+                          className="form-control"
+                          value={selectedTopicId}
+                          onChange={(e) => setSelectedTopicId(e.target.value)}
+                        >
+                          {subjectsData.topics.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.subject_name} — {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="timer-face" aria-live="off">
+                        <p className="timer-clock">{formatClock(timerSeconds)}</p>
+                        <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>
+                      </div>
+
+                      <div className="action-row" style={{ justifyContent: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          disabled={timerRunning}
+                          onClick={() => {
+                            setPausedByTab(false)
+                            setTimerRunning(true)
+                            setTimerStatus('Focusing now.')
+                          }}
+                        >
+                          <ClockIcon />
+                          <span>Start</span>
+                        </button>
+                        <button type="button" className="btn-secondary" onClick={handleStopFocus}>
+                          Stop and teach check
+                        </button>
+                      </div>
+                    </section>
+                  ) : (
+                    <section className="panel stack-sm">
+                      <p className="record-meta">Add a subject and topic first.</p>
+                      <div>
+                        <a href="/subjects" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'subjects')}>
+                          Add a subject
+                        </a>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {view === 'teach' && (
+                <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }} className="stack-md">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">
+                        {twoMinCheck ? 'Two-minute teach check' : 'Teach Bleep'}
+                      </h1>
+                      <p className="page-lead">
+                        Explain a topic in your own words to water its plant.
+                      </p>
+                    </div>
+                  </div>
+
+                  {subjectsData.topics?.length ? (
+                    <>
+                      <form className="panel form-stack" onSubmit={handleTeachSubmit}>
+                        <div className="field">
+                          <label htmlFor="teach-topic">Topic</label>
+                          <select
+                            id="teach-topic"
+                            className="form-control"
+                            value={selectedTopicId}
+                            onChange={(e) => setSelectedTopicId(e.target.value)}
+                          >
+                            {subjectsData.topics.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.subject_name} — {t.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="field">
+                          <label htmlFor="teach-text">Your explanation</label>
+                          <textarea
+                            id="teach-text"
+                            rows={4}
+                            required
+                            className="form-control"
+                            placeholder="Walk Bleep through how this concept works."
+                            value={teachText}
+                            onChange={(e) => setTeachText(e.target.value)}
+                          />
+                        </div>
+
+                        <div className="action-row">
+                          <button type="submit" className="btn-primary" disabled={teachBusy}>
+                            <ChatIcon />
+                            <span>{teachBusy ? 'Checking…' : 'Send to Bleep'}</span>
+                          </button>
+                          <a href="/garden" className="btn-secondary" onClick={(e) => handleNavClick(e, 'garden')}>
+                            Back to garden
+                          </a>
+                        </div>
+                      </form>
+
+                      {teachResult && (
+                        <section className="panel stack-sm" aria-labelledby="feedback-heading">
+                          <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
+                            <h2 id="feedback-heading" className="section-heading tabular">
+                              Score: {teachResult.result.score}/100
+                            </h2>
+                            <span className={`status-badge ${teachResult.result.mode === 'live' ? 'healthy' : 'info'}`}>
+                              {teachResult.result.mode === 'live' ? 'Live AI' : 'Rules mode'}
+                            </span>
+                          </div>
+
+                          <div className="dialogue-entry">
+                            <p className="dialogue-speaker">You</p>
+                            <p style={{ margin: 0 }}>{teachResult.student_text}</p>
+                          </div>
+
+                          <div className="dialogue-entry bleep">
+                            <p className="dialogue-speaker">Bleep</p>
+                            <p style={{ margin: 0 }}>{teachResult.result.reply}</p>
+                          </div>
+
+                          <p style={{ margin: 0, fontSize: '0.9rem' }}>
+                            <strong>Missed ideas:</strong>{' '}
+                            {teachResult.result.missed?.length
+                              ? teachResult.result.missed.join(', ')
+                              : 'None. You covered every keyword.'}
+                          </p>
+
+                          <p className="field-hint">
+                            AI feedback can contain mistakes. Verify key facts with your notes.
+                          </p>
+
+                          <div>
+                            <a href="/garden" className="btn-accent btn-sm" onClick={(e) => handleNavClick(e, 'garden')}>
+                              View plant recovery
+                            </a>
+                          </div>
+                        </section>
+                      )}
+                    </>
+                  ) : (
+                    <section className="panel stack-sm">
+                      <p className="record-meta">No topics yet.</p>
+                      <div>
+                        <a href="/subjects" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'subjects')}>
+                          Go to subjects
+                        </a>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {view === 'progress' && (
+                <div className="stack-md">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">Progress</h1>
+                      <p className="page-lead">Recall stats and topics needing review soon.</p>
+                    </div>
+                  </div>
+
+                  <dl className="metric-grid">
+                    <div className="metric-card accent">
+                      <dt>Average freshness</dt>
+                      <dd>{progressData?.avg_freshness_pct ?? 0}%</dd>
+                    </div>
+                    <div className="metric-card">
+                      <dt>Tasks done</dt>
+                      <dd>
+                        {progressData?.tasks_done ?? 0} / {progressData?.tasks_total ?? 0}
+                      </dd>
+                    </div>
+                    <div className="metric-card">
+                      <dt>Teach attempts</dt>
+                      <dd>{progressData?.teach_attempts_count ?? 0}</dd>
+                    </div>
+                    <div className="metric-card">
+                      <dt>Best score avg</dt>
+                      <dd>{progressData?.has_attempts ? `${progressData.avg_best_score}%` : '—'}</dd>
+                    </div>
+                  </dl>
+
+                  <section className="panel stack-sm" aria-labelledby="weak-plants-heading">
+                    <div className="panel-header" style={{ marginBottom: 0 }}>
+                      <h2 id="weak-plants-heading" className="section-heading">
+                        Under 50% freshness
+                      </h2>
+                    </div>
+
+                    {progressData?.weak_plants?.length ? (
+                      <ul className="record-list">
+                        {progressData.weak_plants.map((plant) => (
+                          <li key={plant.id} className="spread-row">
+                            <div>
+                              <p className="record-title">{plant.name}</p>
+                              <p className="record-meta">{plant.subject}</p>
+                            </div>
+                            <div className="action-row">
+                              <span className="status-badge warn tabular">{plant.freshness_pct}%</span>
+                              <button type="button" className="btn-primary btn-sm" onClick={() => openTeachForTopic(plant.id)}>
+                                Teach
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="record-meta">All plants are at 50% freshness or higher.</p>
+                    )}
+                  </section>
+                </div>
+              )}
+
+              {view === 'subjects' && (
+                <div className="stack-md">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">Subjects and topics</h1>
+                      <p className="page-lead">Manage the topics and keywords in your garden.</p>
+                    </div>
+                  </div>
+
+                  <div className="grid-12">
+                    <div className="span-7 stack-md">
+                      {subjectsData.subjects?.length ? (
+                        subjectsData.subjects.map((subject) => (
+                          <section key={subject.id} className="panel stack-sm">
+                            <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
+                              <h2 className="section-heading">{subject.name}</h2>
+                              {subject.exam_date && (
+                                <span className="status-badge info">Exam: {subject.exam_date}</span>
+                              )}
+                            </div>
+
+                            {subject.topics?.length ? (
+                              <ul className="record-list">
+                                {subject.topics.map((topic) => (
+                                  <li key={topic.id} className="spread-row">
+                                    <div>
+                                      <p className="record-title">{topic.name}</p>
+                                      {topic.keywords && (
+                                        <p className="record-meta">{topic.keywords}</p>
+                                      )}
+                                    </div>
+                                    <div className="action-row">
+                                      <span className="status-badge tabular">
+                                        {Math.round(topic.freshness * 100)}%
+                                      </span>
+                                      <button type="button" className="btn-secondary btn-sm" onClick={() => openTeachForTopic(topic.id)}>
+                                        Teach
+                                      </button>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="record-meta">No topics yet.</p>
+                            )}
+                          </section>
+                        ))
+                      ) : (
+                        <section className="panel">
+                          <p className="record-meta">No subjects yet. Add one on the right.</p>
+                        </section>
+                      )}
+                    </div>
+
+                    <div className="span-5 stack-md">
+                      <form className="panel form-stack" onSubmit={handleAddSubject}>
+                        <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add subject</h2>
+                        <div className="field">
+                          <label htmlFor="sub-name">Name</label>
+                          <input
+                            id="sub-name"
+                            type="text"
+                            required
+                            className="form-control"
+                            placeholder="e.g. Biology"
+                            value={subjectForm.name}
+                            onChange={(e) => setSubjectForm((p) => ({ ...p, name: e.target.value }))}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="sub-exam">Exam date (optional)</label>
+                          <input
+                            id="sub-exam"
+                            type="date"
+                            className="form-control"
+                            value={subjectForm.exam_date}
+                            onChange={(e) => setSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
+                          />
+                        </div>
+                        <button type="submit" className="btn-primary">Add subject</button>
+                      </form>
+
+                      <form className="panel form-stack" onSubmit={handleAddTopic}>
+                        <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add topic</h2>
+                        {subjectsData.subjects?.length ? (
+                          <>
+                            <div className="field">
+                              <label htmlFor="top-sub">Subject</label>
+                              <select
+                                id="top-sub"
+                                required
+                                className="form-control"
+                                value={topicForm.subject_id}
+                                onChange={(e) => setTopicForm((p) => ({ ...p, subject_id: e.target.value }))}
+                              >
+                                {subjectsData.subjects.map((s) => (
+                                  <option key={s.id} value={s.id}>{s.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="field">
+                              <label htmlFor="top-name">Topic name</label>
+                              <input
+                                id="top-name"
+                                type="text"
+                                required
+                                className="form-control"
+                                placeholder="e.g. Photosynthesis"
+                                value={topicForm.name}
+                                onChange={(e) => setTopicForm((p) => ({ ...p, name: e.target.value }))}
+                              />
+                            </div>
+                            <div className="field">
+                              <label htmlFor="top-kw">Keywords</label>
+                              <textarea
+                                id="top-kw"
+                                rows={2}
+                                className="form-control"
+                                placeholder="chloroplast, chlorophyll, sunlight"
+                                value={topicForm.keywords}
+                                onChange={(e) => setTopicForm((p) => ({ ...p, keywords: e.target.value }))}
+                              />
+                            </div>
+                            <button type="submit" className="btn-primary">Add topic</button>
+                          </>
+                        ) : (
+                          <p className="record-meta">Create a subject first.</p>
+                        )}
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {view === 'work' && (
+                <div className="stack-md">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">My work</h1>
+                      <p className="page-lead">Overdue tasks sprout as weeds in your garden.</p>
+                    </div>
+                  </div>
+
+                  <div className="grid-12">
+                    <section className="span-7 panel stack-sm" aria-labelledby="tasks-list-heading">
+                      <h2 id="tasks-list-heading" className="section-heading panel-header" style={{ marginBottom: 0 }}>
+                        Tasks
+                      </h2>
+                      {tasks.length ? (
+                        <ul className="record-list">
+                          {tasks.map((task) => (
+                            <li key={task.id} className="spread-row">
+                              <label className="checkbox-row" style={{ flex: 1 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={task.done}
+                                  onChange={() => handleToggleTask(task.id)}
+                                />
+                                <span>
+                                  <span className={`record-title ${task.done ? 'task-done' : ''}`} style={{ display: 'block' }}>
+                                    {task.title}
+                                  </span>
+                                  <span className="record-meta" style={{ display: 'block' }}>
+                                    {task.subject_name || 'General'}
+                                    {task.due_date ? ` · Due ${task.due_date}` : ''}
+                                  </span>
+                                </span>
+                              </label>
+                              {task.overdue ? (
+                                <span className="status-badge overdue">Overdue</span>
+                              ) : task.done ? (
+                                <span className="status-badge healthy">Done</span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="record-meta">No tasks yet.</p>
+                      )}
+                    </section>
+
+                    <form className="span-5 panel form-stack" onSubmit={handleAddTask}>
+                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add task</h2>
+                      <div className="field">
+                        <label htmlFor="task-title">Title</label>
+                        <input
+                          id="task-title"
+                          type="text"
+                          required
+                          className="form-control"
+                          placeholder="e.g. Finish lab worksheet"
+                          value={taskForm.title}
+                          onChange={(e) => setTaskForm((p) => ({ ...p, title: e.target.value }))}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="task-subject">Subject (optional)</label>
+                        <select
+                          id="task-subject"
+                          className="form-control"
+                          value={taskForm.subject_id}
+                          onChange={(e) => setTaskForm((p) => ({ ...p, subject_id: e.target.value }))}
+                        >
+                          <option value="">General</option>
+                          {subjectsData.subjects?.map((s) => (
+                            <option key={s.id} value={s.id}>{s.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="task-due">Due date (optional)</label>
+                        <input
+                          id="task-due"
+                          type="date"
+                          className="form-control"
+                          value={taskForm.due_date}
+                          onChange={(e) => setTaskForm((p) => ({ ...p, due_date: e.target.value }))}
+                        />
+                      </div>
+                      <button type="submit" className="btn-primary">Save task</button>
+                    </form>
+                  </div>
+                </div>
+              )}
+
+              {view === 'settings' && (
+                <div className="stack-md">
+                  <div className="page-header">
+                    <div>
+                      <h1 className="page-title">Settings</h1>
+                      <p className="page-lead">Profile, timer defaults, and log exports.</p>
+                    </div>
+                    <div className="action-row">
+                      <a className="btn-secondary btn-sm" href="/api/export/?format=csv">
+                        <DownloadIcon />
+                        <span>CSV</span>
+                      </a>
+                      <a className="btn-secondary btn-sm" href="/api/export/?format=json">
+                        <DownloadIcon />
+                        <span>JSON</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="grid-12">
+                    <form className="span-7 panel form-stack" onSubmit={handleSaveProfile}>
+                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Profile</h2>
+                      <div className="field">
+                        <label htmlFor="prof-name">Display name</label>
+                        <input
+                          id="prof-name"
+                          type="text"
+                          className="form-control"
+                          value={profileForm.display_name}
+                          onChange={(e) => setProfileForm((p) => ({ ...p, display_name: e.target.value }))}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="prof-track">Study track</label>
+                        <input
+                          id="prof-track"
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Computer science, IELTS"
+                          value={profileForm.study_track}
+                          onChange={(e) => setProfileForm((p) => ({ ...p, study_track: e.target.value }))}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="prof-goal">Daily study goal (minutes)</label>
+                        <input
+                          id="prof-goal"
+                          type="number"
+                          min={15}
+                          max={720}
+                          step={15}
+                          className="form-control"
+                          value={profileForm.daily_study_goal_minutes}
+                          onChange={(e) =>
+                            setProfileForm((p) => ({ ...p, daily_study_goal_minutes: Number(e.target.value) }))
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="prof-email">Email</label>
+                        <input
+                          id="prof-email"
+                          type="email"
+                          className="form-control"
+                          value={profileForm.email}
+                          onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="prof-bio">Bio</label>
+                        <textarea
+                          id="prof-bio"
+                          rows={2}
+                          className="form-control"
+                          value={profileForm.bio}
+                          onChange={(e) => setProfileForm((p) => ({ ...p, bio: e.target.value }))}
+                        />
+                      </div>
+                      <button type="submit" className="btn-primary">Save profile</button>
+                    </form>
+
+                    <form className="span-5 panel form-stack" onSubmit={handleSaveSettings}>
+                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Timer and alerts</h2>
+                      <div className="field">
+                        <label htmlFor="set-focus">Default focus block (min)</label>
+                        <input
+                          id="set-focus"
+                          type="number"
+                          min={5}
+                          max={180}
+                          step={5}
+                          className="form-control"
+                          value={settingsForm.focus_minutes_default}
+                          onChange={(e) =>
+                            setSettingsForm((p) => ({ ...p, focus_minutes_default: Number(e.target.value) }))
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="set-break">Default break (min)</label>
+                        <input
+                          id="set-break"
+                          type="number"
+                          min={1}
+                          max={60}
+                          className="form-control"
+                          value={settingsForm.break_minutes_default}
+                          onChange={(e) =>
+                            setSettingsForm((p) => ({ ...p, break_minutes_default: Number(e.target.value) }))
+                          }
+                        />
+                      </div>
+
+                      <fieldset className="settings-group">
+                        <legend>Display and notifications</legend>
+                        <label className="checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={settingsForm.compact_dashboard}
+                            onChange={(e) =>
+                              setSettingsForm((p) => ({ ...p, compact_dashboard: e.target.checked }))
+                            }
+                          />
+                          <span>Compact dashboard</span>
+                        </label>
+                        <label className="checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={settingsForm.email_notifications_enabled}
+                            onChange={(e) =>
+                              setSettingsForm((p) => ({ ...p, email_notifications_enabled: e.target.checked }))
+                            }
+                          />
+                          <span>Email reminders</span>
+                        </label>
+                      </fieldset>
+
+                      <button type="submit" className="btn-primary">Save preferences</button>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+
+      {user && (
+        <nav className="mobile-navigation" aria-label="Mobile navigation">
+          <ul className="mobile-nav-list">
+            {primaryNavItems.map((item) => (
+              <li key={item.id}>
+                <a
+                  href={item.path}
+                  className="mobile-nav-anchor"
+                  aria-current={view === item.id ? 'page' : undefined}
+                  onClick={(e) => handleNavClick(e, item.id)}
+                >
+                  <MobileNavIcon id={item.id} />
+                  <span>{item.id === 'work' ? 'Work' : item.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      {!(user && view === 'garden') && (
+      <footer className="site-footer">
+        <div className="content-container">
+          <div className="footer-grid">
+            <div>
+              <a href="/" className="brand-link" onClick={(e) => handleNavClick(e, 'today')}>
+                <span className="brand-mark">
+                  <BrandLogo />
+                </span>
+                <span>Sproutly</span>
+              </a>
+              <p className="footer-brand-copy">
+                Calm study planning paired with a living isometric garden powered by spaced recall.
+              </p>
+            </div>
+
+            <nav aria-label="Study navigation">
+              <h2 className="footer-heading">Study</h2>
+              <ul className="footer-links">
+                <li><a href="/" onClick={(e) => handleNavClick(e, 'today')}>Today</a></li>
+                <li><a href="/garden" onClick={(e) => handleNavClick(e, 'garden')}>Garden</a></li>
+                <li><a href="/focus" onClick={(e) => handleNavClick(e, 'focus')}>Focus timer</a></li>
+                <li><a href="/teach" onClick={(e) => handleNavClick(e, 'teach')}>Teach Bleep</a></li>
+              </ul>
+            </nav>
+
+            <nav aria-label="Workspace navigation">
+              <h2 className="footer-heading">Workspace</h2>
+              <ul className="footer-links">
+                <li><a href="/progress" onClick={(e) => handleNavClick(e, 'progress')}>Progress</a></li>
+                <li><a href="/subjects" onClick={(e) => handleNavClick(e, 'subjects')}>Subjects</a></li>
+                <li><a href="/work" onClick={(e) => handleNavClick(e, 'work')}>My work</a></li>
+                <li><a href="/settings" onClick={(e) => handleNavClick(e, 'settings')}>Settings</a></li>
+              </ul>
+            </nav>
+
+            <div>
+              <h2 className="footer-heading">Simulation</h2>
+              <p className="footer-sim-copy">
+                Preview how plants react as days pass without review.
+              </p>
+              {user && (
+                <button type="button" className="btn-dark-ghost btn-sm" onClick={handleNextDay}>
+                  Simulate +1 day
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="footer-bottom">
+            <span>© {new Date().getFullYear()} Sproutly</span>
+            <span>Made by Riddo and Shoroz</span>
+          </div>
+        </div>
+      </footer>
+      )}
+    </div>
+  )
+}

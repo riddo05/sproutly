@@ -85,6 +85,7 @@ def garden_state(user):
                 'id': t.id,
                 'name': t.name,
                 'freshness': round(f, 3),
+                'fresh': round(f, 3),
                 'stage': stage,
                 'strength': round(t.strength, 2),
             }
@@ -96,6 +97,7 @@ def garden_state(user):
         subjects.append({
             'name': s.name,
             'overdue_count': overdue_count,
+            'late': overdue_count,
             'topics': topics,
         })
 
