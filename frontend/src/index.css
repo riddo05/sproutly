@@ -1618,3 +1618,1777 @@ fieldset.settings-group legend {
     font-size: 0.74rem;
   }
 }
+
+/* =====================================================================
+   v9 HANDCRAFTED MOTION SYSTEM
+   Organic botanical choreography, keyed page transitions, staggered
+   cascades, icon micro-motions, living garden ambiance, and 60fps
+   GPU-only transforms. Respects prefers-reduced-motion.
+   ===================================================================== */
+
+:root {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snap: cubic-bezier(0.65, 0, 0.076, 1);
+}
+
+/* ---------- 1. Route progress ribbon sweep ---------- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  overflow: visible;
+}
+
+.route-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  background: linear-gradient(
+    90deg,
+    var(--color-brand-forest) 0%,
+    var(--color-brand-leaf) 48%,
+    var(--color-brand-lime) 100%
+  );
+  transform-origin: left center;
+  animation: routeSweep 0.68s var(--ease-silk) both;
+  pointer-events: none;
+  z-index: 5;
+}
+
+@keyframes routeSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  58% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+/* ---------- 2. Keyed page transitions & staggered cascade ---------- */
+.page-stage {
+  animation: pageEnter 0.5s var(--ease-silk) both;
+  will-change: transform, opacity;
+}
+
+.page-stage-garden {
+  animation: gardenStageEnter 0.65s var(--ease-glide) both;
+}
+
+@keyframes pageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gardenStageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Staggered child cascade inside every view's .stack-lg */
+.page-stage > .stack-lg > *,
+.page-stage > .landing-hero > * {
+  opacity: 0;
+  animation: sectionRise 0.52s var(--ease-glide) both;
+}
+
+.page-stage > .stack-lg > :nth-child(1),
+.page-stage > .landing-hero > :nth-child(1) { animation-delay: 0.03s; }
+.page-stage > .stack-lg > :nth-child(2),
+.page-stage > .landing-hero > :nth-child(2) { animation-delay: 0.09s; }
+.page-stage > .stack-lg > :nth-child(3),
+.page-stage > .landing-hero > :nth-child(3) { animation-delay: 0.15s; }
+.page-stage > .stack-lg > :nth-child(4),
+.page-stage > .landing-hero > :nth-child(4) { animation-delay: 0.21s; }
+.page-stage > .stack-lg > :nth-child(5),
+.page-stage > .landing-hero > :nth-child(5) { animation-delay: 0.27s; }
+.page-stage > .stack-lg > :nth-child(n + 6) { animation-delay: 0.32s; }
+
+@keyframes sectionRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Page title crisp slide-in */
+.page-title {
+  animation: titleGlide 0.5s var(--ease-glide) 0.04s both;
+}
+
+.page-lead {
+  animation: titleGlide 0.52s var(--ease-glide) 0.09s both;
+}
+
+@keyframes titleGlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ---------- 3. Tactile brand mark & header choreography ---------- */
+.brand-link {
+  transition: transform 0.28s var(--ease-spring), opacity 0.2s ease;
+}
+
+.brand-link:hover {
+  transform: translateY(-1px);
+}
+
+.brand-link:active {
+  transform: scale(0.96);
+}
+
+.brand-mark {
+  transition: transform 0.38s var(--ease-spring), box-shadow 0.3s ease;
+}
+
+.brand-link:hover .brand-mark {
+  transform: rotate(-8deg) scale(1.1);
+  box-shadow: 0 6px 16px rgba(9, 119, 57, 0.28);
+}
+
+.brand-mark svg {
+  transition: transform 0.42s var(--ease-spring);
+}
+
+.brand-link:hover .brand-mark svg {
+  animation: sproutWave 0.72s var(--ease-spring) both;
+}
+
+@keyframes sproutWave {
+  0%   { transform: rotate(0deg) scale(1); }
+  28%  { transform: rotate(12deg) scale(1.08); }
+  56%  { transform: rotate(-7deg) scale(1.04); }
+  80%  { transform: rotate(4deg) scale(1.01); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+/* ---------- 4. Button press squish & icon micro-motions ---------- */
+.btn-primary,
+.btn-accent,
+.btn-secondary,
+.btn-dark-ghost,
+.nav-anchor,
+.avatar-trigger,
+.notice-close {
+  transition-property: transform, box-shadow, color, border-color, background-color;
+  transition-duration: 0.26s;
+  transition-timing-function: var(--ease-glide);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-accent:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-dark-ghost:active:not(:disabled),
+.nav-anchor:active {
+  transform: translateY(1px) scale(0.955);
+  transition-duration: 0.09s;
+}
+
+.btn-primary svg,
+.btn-accent svg,
+.btn-secondary svg,
+.btn-dark-ghost svg {
+  transition: transform 0.34s var(--ease-spring);
+}
+
+.btn-primary:hover:not(:disabled) svg,
+.btn-accent:hover:not(:disabled) svg,
+.btn-secondary:hover:not(:disabled) svg,
+.btn-dark-ghost:hover:not(:disabled) svg {
+  animation: iconHop 0.48s var(--ease-spring) both;
+}
+
+@keyframes iconHop {
+  0%   { transform: translateY(0) scale(1) rotate(0deg); }
+  40%  { transform: translateY(-2.5px) scale(1.14) rotate(-6deg); }
+  75%  { transform: translateY(0.5px) scale(0.98) rotate(3deg); }
+  100% { transform: translateY(0) scale(1.06) rotate(0deg); }
+}
+
+/* Avatar trigger ring pulse + dropdown stagger */
+.avatar-trigger {
+  position: relative;
+}
+
+.avatar-trigger:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 4px rgba(182, 242, 99, 0.45), 0 6px 14px rgba(9, 119, 57, 0.18);
+}
+
+.avatar-trigger:active {
+  transform: scale(0.94);
+}
+
+.avatar-dropdown {
+  transform-origin: top right;
+  animation: dropdownReveal 0.26s var(--ease-spring) both;
+}
+
+@keyframes dropdownReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.avatar-menu-item {
+  opacity: 0;
+  animation: menuItemSlide 0.28s var(--ease-glide) both;
+  transition: transform 0.2s var(--ease-glide), background-color 0.2s ease, color 0.2s ease;
+}
+
+.avatar-menu-item:nth-child(1) { animation-delay: 0.04s; }
+.avatar-menu-item:nth-child(2) { animation-delay: 0.08s; }
+.avatar-menu-item:nth-child(3) { animation-delay: 0.12s; }
+.avatar-menu-item:nth-child(4) { animation-delay: 0.16s; }
+
+.avatar-menu-item:hover {
+  transform: translateX(4px);
+}
+
+@keyframes menuItemSlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ---------- 5. KPI strip & metric cards ---------- */
+.kpi-tile,
+.metric-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-glide), border-color 0.25s ease;
+  animation: kpiPopIn 0.52s var(--ease-spring) both;
+}
+
+.kpi-strip > :nth-child(1),
+.metric-card:nth-child(1) { animation-delay: 0.08s; }
+.kpi-strip > :nth-child(2),
+.metric-card:nth-child(2) { animation-delay: 0.15s; }
+.kpi-strip > :nth-child(3),
+.metric-card:nth-child(3) { animation-delay: 0.22s; }
+.kpi-strip > :nth-child(4),
+.metric-card:nth-child(4) { animation-delay: 0.29s; }
+
+@keyframes kpiPopIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.kpi-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(182, 242, 99, 0.22) 50%, transparent 70%);
+  transform: translateX(-110%);
+  transition: transform 0.65s var(--ease-silk);
+  pointer-events: none;
+}
+
+.kpi-tile:hover,
+.metric-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-brand-leaf);
+  box-shadow: 0 12px 26px rgba(9, 119, 57, 0.12);
+}
+
+.kpi-tile:hover::after {
+  transform: translateX(110%);
+}
+
+.kpi-tile dd {
+  animation: numberRise 0.55s var(--ease-glide) 0.16s both;
+}
+
+@keyframes numberRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ---------- 6. Panels, record lists & interactive rows ---------- */
+.panel,
+.panel-soft {
+  transition: box-shadow 0.32s var(--ease-glide), border-color 0.28s ease, transform 0.32s var(--ease-glide);
+}
+
+.panel:hover {
+  box-shadow: 0 10px 30px rgba(9, 119, 57, 0.06);
+  border-color: rgba(117, 179, 62, 0.38);
+}
+
+.record-list > li {
+  position: relative;
+  opacity: 0;
+  animation: rowCascade 0.42s var(--ease-glide) both;
+  transition: transform 0.26s var(--ease-glide), background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.record-list > li:nth-child(1) { animation-delay: 0.06s; }
+.record-list > li:nth-child(2) { animation-delay: 0.11s; }
+.record-list > li:nth-child(3) { animation-delay: 0.16s; }
+.record-list > li:nth-child(4) { animation-delay: 0.21s; }
+.record-list > li:nth-child(5) { animation-delay: 0.26s; }
+.record-list > li:nth-child(6) { animation-delay: 0.31s; }
+.record-list > li:nth-child(7) { animation-delay: 0.36s; }
+.record-list > li:nth-child(n + 8) { animation-delay: 0.4s; }
+
+@keyframes rowCascade {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.record-list > li:hover {
+  transform: translateX(4px);
+}
+
+.record-list > li.task-done {
+  transition: opacity 0.32s ease, transform 0.28s var(--ease-glide);
+}
+
+/* Status badges pop in gently */
+.status-badge {
+  animation: badgePop 0.36s var(--ease-spring) 0.14s both;
+  transition: transform 0.24s var(--ease-spring), box-shadow 0.24s ease;
+}
+
+.status-badge:hover {
+  transform: scale(1.06);
+}
+
+@keyframes badgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ---------- 7. Notice toast & dialogue messages ---------- */
+.notice {
+  animation: noticeDrop 0.4s var(--ease-spring) both;
+}
+
+@keyframes noticeDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.notice-close:hover {
+  transform: rotate(90deg) scale(1.12);
+}
+
+.dialogue-entry {
+  animation: chatPop 0.38s var(--ease-spring) both;
+  transform-origin: bottom left;
+}
+
+@keyframes chatPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ---------- 8. Focus timer living breathing halo ---------- */
+.timer-face {
+  position: relative;
+  border-radius: 28px;
+  transition: box-shadow 0.45s var(--ease-glide), transform 0.45s var(--ease-glide), background-color 0.4s ease;
+}
+
+.timer-face[data-running='true'] {
+  animation: timerBreathe 2.8s ease-in-out infinite;
+  box-shadow: 0 0 0 0 rgba(117, 179, 62, 0.35);
+}
+
+.timer-face[data-running='true'] .timer-clock {
+  color: var(--color-brand-forest);
+  animation: clockTickPulse 1s ease-in-out infinite;
+}
+
+@keyframes timerBreathe {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(182, 242, 99, 0.45), 0 12px 32px rgba(9, 119, 57, 0.08);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 16px rgba(182, 242, 99, 0), 0 18px 42px rgba(9, 119, 57, 0.14);
+    transform: scale(1.012);
+  }
+}
+
+@keyframes clockTickPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.88; transform: scale(1.015); }
+}
+
+/* ---------- 9. Forms & inputs smooth focus halo ---------- */
+.form-control {
+  transition: border-color 0.24s ease, box-shadow 0.26s var(--ease-glide), transform 0.2s var(--ease-glide);
+}
+
+.form-control:focus {
+  border-color: var(--color-brand-forest);
+  box-shadow: 0 0 0 4px rgba(182, 242, 99, 0.36);
+  transform: translateY(-1px);
+}
+
+.checkbox-row input[type='checkbox'] {
+  transition: transform 0.2s var(--ease-spring);
+}
+
+.checkbox-row input[type='checkbox']:checked {
+  animation: checkPop 0.3s var(--ease-spring) both;
+}
+
+@keyframes checkPop {
+  0%   { transform: scale(0.75); }
+  55%  { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- 10. Garden living animations ---------- */
+.garden-figure {
+  animation: gardenFloatIn 0.72s var(--ease-glide) both;
+}
+
+@keyframes gardenFloatIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.garden-section .pl {
+  cursor: pointer;
+  transition: transform 0.3s var(--ease-spring), filter 0.3s ease;
+}
+
+.garden-section .pl:hover {
+  filter: drop-shadow(0 6px 14px rgba(9, 119, 57, 0.28)) brightness(1.05);
+}
+
+.garden-section circle.ring {
+  animation: spotlightPulse 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes spotlightPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.08);
+  }
+}
+
+.garden-legend .legend-item {
+  opacity: 0;
+  animation: legendRise 0.42s var(--ease-glide) both;
+  transition: transform 0.24s var(--ease-spring);
+}
+
+.garden-legend .legend-item:nth-child(1) { animation-delay: 0.14s; }
+.garden-legend .legend-item:nth-child(2) { animation-delay: 0.2s; }
+.garden-legend .legend-item:nth-child(3) { animation-delay: 0.26s; }
+.garden-legend .legend-item:nth-child(4) { animation-delay: 0.32s; }
+.garden-legend .legend-item:nth-child(5) { animation-delay: 0.38s; }
+
+.garden-legend .legend-item:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+@keyframes legendRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ---------- 11. Mobile bottom nav spring tab ---------- */
+.mobile-nav-anchor {
+  transition: transform 0.26s var(--ease-spring), background-color 0.24s ease, color 0.22s ease;
+}
+
+.mobile-nav-anchor svg {
+  transition: transform 0.32s var(--ease-spring);
+}
+
+.mobile-nav-anchor[aria-current='page'] {
+  animation: mobileTabPop 0.36s var(--ease-spring) both;
+}
+
+.mobile-nav-anchor[aria-current='page'] svg {
+  transform: translateY(-1px) scale(1.1);
+}
+
+.mobile-nav-anchor:active {
+  transform: scale(0.92);
+}
+
+@keyframes mobileTabPop {
+  0%   { transform: scale(0.9) translateY(3px); }
+  60%  { transform: scale(1.04) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* ---------- 12. Accessibility: Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .route-progress-bar,
+  .page-stage,
+  .page-stage-garden,
+  .page-stage > .stack-lg > *,
+  .page-stage > .landing-hero > *,
+  .page-title,
+  .page-lead,
+  .brand-link:hover .brand-mark svg,
+  .kpi-tile,
+  .metric-card,
+  .kpi-tile dd,
+  .record-list > li,
+  .status-badge,
+  .notice,
+  .dialogue-entry,
+  .timer-face[data-running='true'],
+  .timer-face[data-running='true'] .timer-clock,
+  .checkbox-row input[type='checkbox']:checked,
+  .garden-figure,
+  .garden-section circle.ring,
+  .garden-legend .legend-item,
+  .mobile-nav-anchor[aria-current='page'],
+  .avatar-dropdown,
+  .avatar-menu-item {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .kpi-tile::after {
+    display: none !important;
+  }
+}
+
+/* v10 Frosted plant pill hover lift */
+.plant-label-pill {
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+.plant-label-pill:hover rect {
+  stroke: var(--color-brand-forest);
+  stroke-width: 1.4;
+  fill: #ffffff;
+}
+.plant-label-pill:hover {
+  filter: drop-shadow(0 6px 14px rgba(9, 119, 57, 0.22));
+}
+
+/* v11 Scroll-driven disassembly runway for pure /garden & inline garden */
+.pure-garden-main {
+  overflow: visible !important;
+  align-items: stretch !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.garden-scroll-track {
+  position: relative;
+  height: 280vh;
+  width: 100%;
+}
+
+.garden-scroll-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background: #ffffff;
+  overflow: visible;
+}
+
+.garden-scroll-sticky .garden-figure {
+  width: min(100%, 920px);
+  margin: 0 auto;
+}
+
+.garden-scroll-sticky .scene svg {
+  overflow: visible;
+}
+
+.garden-scroll-inline {
+  position: relative;
+  width: 100%;
+}
+
+.garden-scroll-inline .scene svg {
+  overflow: visible;
+}
+
+/* =====================================================================
+   v13 SIGNATURE PAGE-TO-PAGE CURTAIN TRANSITION
+   Dual-layer botanical sweep (lime lead edge + forest curtain + seedling)
+   ===================================================================== */
+.page-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  visibility: hidden;
+  overflow: hidden;
+}
+
+.page-curtain.in,
+.page-curtain.out {
+  visibility: visible;
+}
+
+.page-curtain-accent,
+.page-curtain-main {
+  position: fixed;
+  inset: 0;
+  transform: translate3d(0, 102%, 0);
+  will-change: transform;
+}
+
+.page-curtain-accent {
+  background: linear-gradient(180deg, var(--color-brand-lime) 0%, var(--color-brand-leaf) 100%);
+  z-index: 1;
+}
+
+.page-curtain-main {
+  background: linear-gradient(160deg, var(--color-brand-forest) 0%, #065227 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.page-curtain-badge {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(182, 242, 99, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  transform: scale(0.76) rotate(-8deg);
+}
+
+.page-curtain-badge svg {
+  width: 36px;
+  height: 36px;
+}
+
+/* Sweep IN (bottom -> full cover) */
+.page-curtain.in .page-curtain-accent {
+  animation: curtainAccentIn 0.26s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+
+.page-curtain.in .page-curtain-main {
+  animation: curtainMainIn 0.26s cubic-bezier(0.7, 0, 0.2, 1) 0.04s forwards;
+}
+
+.page-curtain.in .page-curtain-badge {
+  animation: curtainBadgePop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s forwards;
+}
+
+/* Sweep OUT (full cover -> off top) */
+.page-curtain.out .page-curtain-main {
+  transform: translate3d(0, 0, 0);
+  animation: curtainMainOut 0.34s cubic-bezier(0.65, 0, 0.15, 1) forwards;
+}
+
+.page-curtain.out .page-curtain-accent {
+  transform: translate3d(0, 0, 0);
+  animation: curtainAccentOut 0.34s cubic-bezier(0.65, 0, 0.15, 1) 0.05s forwards;
+}
+
+.page-curtain.out .page-curtain-badge {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  animation: curtainBadgeOut 0.18s ease forwards;
+}
+
+@keyframes curtainAccentIn {
+  from { transform: translate3d(0, 102%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes curtainMainIn {
+  from { transform: translate3d(0, 102%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes curtainMainOut {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -102%, 0); }
+}
+
+@keyframes curtainAccentOut {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -102%, 0); }
+}
+
+@keyframes curtainBadgePop {
+  from { opacity: 0; transform: scale(0.72) rotate(-10deg); }
+  to   { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes curtainBadgeOut {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(1.12); }
+}
+
+/* Crisp incoming page focus settle right as the curtain lifts */
+.page-stage {
+  animation: pageFocusEnter 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pageFocusEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-curtain {
+    display: none !important;
+  }
+}
+
+/* =====================================================================
+   v15 REDESIGNED AUTH PAGE
+   Clean editorial two-column hero, elevated card, segmented mode toggle
+   ===================================================================== */
+.auth-page {
+  padding: clamp(1.5rem, 4vw, 3.5rem) 0 clamp(2rem, 5vw, 4rem);
+}
+
+.auth-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(320px, 430px);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+.auth-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.auth-display {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 4.7vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  color: var(--color-ink-primary);
+}
+
+.auth-highlight {
+  position: relative;
+  display: inline-block;
+  color: var(--color-brand-forest);
+  z-index: 0;
+}
+
+.auth-highlight::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: 0.08em;
+  height: 0.24em;
+  background: var(--color-brand-lime);
+  border-radius: 999px;
+  z-index: -1;
+  opacity: 0.72;
+}
+
+.auth-lead {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 1.04rem;
+  line-height: 1.6;
+  color: var(--color-ink-secondary);
+}
+
+.auth-pillars {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.auth-pillars li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.auth-pillar-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: rgba(182, 242, 99, 0.26);
+  color: var(--color-brand-forest);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(117, 179, 62, 0.28);
+}
+
+.auth-pillar-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-pillars strong {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-ink-primary);
+  margin-bottom: 0.12rem;
+}
+
+.auth-pillars p {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.48;
+  color: var(--color-ink-secondary);
+}
+
+/* Elevated minimal auth card */
+.auth-card {
+  background: #ffffff;
+  border: 1px solid rgba(9, 119, 57, 0.14);
+  border-radius: 26px;
+  padding: 1.65rem 1.7rem 1.8rem;
+  box-shadow:
+    0 24px 56px rgba(9, 119, 57, 0.08),
+    0 2px 10px rgba(15, 20, 16, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.auth-card:hover {
+  border-color: rgba(117, 179, 62, 0.34);
+  box-shadow:
+    0 28px 66px rgba(9, 119, 57, 0.11),
+    0 4px 14px rgba(15, 20, 16, 0.05);
+}
+
+.auth-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  background: #f3f6f3;
+  border-radius: 999px;
+  gap: 4px;
+}
+
+.auth-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0.56rem 0.85rem;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, transform 0.2s var(--ease-spring);
+}
+
+.auth-seg-btn:hover {
+  color: var(--color-ink-primary);
+}
+
+.auth-seg-btn.active {
+  background: #ffffff;
+  color: var(--color-ink-primary);
+  box-shadow: 0 3px 10px rgba(15, 20, 16, 0.08);
+}
+
+.auth-seg-btn:active {
+  transform: scale(0.96);
+}
+
+.auth-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.auth-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--color-ink-primary);
+}
+
+.auth-card-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-ink-secondary);
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 0.25rem;
+  min-height: 46px;
+}
+
+@media (max-width: 860px) {
+  .auth-hero {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .auth-card {
+    max-width: 460px;
+    width: 100%;
+    padding: 1.4rem;
+  }
+}
+
+/* =====================================================================
+   v16 CALM ARCHITECTURAL BODY GRID + SNAPPY ELASTIC ANIMATIONS
+   Soft low-contrast 44px botanical grid fading cleanly to pure white
+   behind all main UI views (disabled inside pure /garden mode).
+   ===================================================================== */
+.page-main {
+  position: relative;
+  background-color: #ffffff;
+  isolation: isolate;
+}
+
+.auth-page {
+  position: relative;
+  isolation: isolate;
+}
+
+.auth-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.075) 1px, transparent 1px);
+  background-size: 44px 44px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 88% 76% at 50% 38%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 76% at 50% 38%, #000 35%, transparent 100%);
+}
+
+/* Soft ambient botanical daylight glow drifting gently behind the main UI */
+.page-main::after {
+  display: none;
+}
+
+@keyframes ambientLightDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-18px, 14px, 0) scale(1.04); }
+}
+
+/* Keep pure /garden mode 100% spotless white */
+.pure-garden-main::before,
+.pure-garden-main::after {
+  display: none !important;
+}
+
+/* ---------- Sliding spring pill on auth segmented toggle ---------- */
+.auth-segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  background: #eff3ef;
+  border: 1px solid rgba(9, 119, 57, 0.08);
+  border-radius: 999px;
+  gap: 0;
+}
+
+.auth-seg-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  background: #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(9, 119, 57, 0.1), 0 1px 2px rgba(15, 20, 16, 0.06);
+  transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.auth-segmented[data-mode='register'] .auth-seg-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+
+.auth-seg-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-seg-btn.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Snappy Auth Hero & Card Choreography ---------- */
+.auth-display {
+  animation: snappySlideUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both;
+}
+
+.auth-highlight::after {
+  transform-origin: left center;
+  animation: highlightSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+@keyframes highlightSweep {
+  0%   { transform: scaleX(0); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 0.72; }
+}
+
+.auth-lead {
+  animation: snappySlideUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.auth-pillars li {
+  opacity: 0;
+  animation: pillarSnappyIn 0.48s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.auth-pillars li:nth-child(1) { animation-delay: 0.18s; }
+.auth-pillars li:nth-child(2) { animation-delay: 0.26s; }
+.auth-pillars li:nth-child(3) { animation-delay: 0.34s; }
+
+.auth-pillars li:hover {
+  transform: translateX(6px);
+}
+
+.auth-pillar-icon {
+  transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.auth-pillars li:hover .auth-pillar-icon {
+  transform: scale(1.12) rotate(-6deg);
+  background: var(--color-brand-lime);
+  box-shadow: 0 6px 16px rgba(117, 179, 62, 0.28);
+}
+
+@keyframes pillarSnappyIn {
+  0%   { opacity: 0; transform: translate3d(-16px, 10px, 0) scale(0.96); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.auth-card {
+  animation: cardElasticIn 0.58s cubic-bezier(0.22, 1.28, 0.36, 1) 0.08s both;
+  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.94);
+}
+
+@keyframes cardElasticIn {
+  0%   { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.auth-swap {
+  animation: authHeadSwap 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes authHeadSwap {
+  0%   { opacity: 0; transform: translate3d(0, 8px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.auth-field-reveal {
+  animation: fieldSlideOpen 0.32s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  transform-origin: top center;
+}
+
+@keyframes fieldSlideOpen {
+  0%   { opacity: 0; transform: translate3d(0, -10px, 0) scaleY(0.9); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+}
+
+@keyframes snappySlideUp {
+  0%   { opacity: 0; transform: translate3d(0, 18px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Crisp glass polish on panels sitting above the subtle body grid */
+.panel {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-main::after,
+  .auth-display,
+  .auth-highlight::after,
+  .auth-lead,
+  .auth-pillars li,
+  .auth-card,
+  .auth-swap,
+  .auth-field-reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .auth-seg-thumb {
+    transition: none !important;
+  }
+}
+
+/* v18 Ensure garden header buttons never clip on narrower viewports */
+.garden-section .spread-row {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.garden-section .action-row {
+  flex-wrap: wrap;
+}
+
+/* =====================================================================
+   v19 FLOATING MEDITATING CHARACTER ON AUTH PAGE
+   Gentle levitation synced with a soft breathing floor shadow
+   ===================================================================== */
+.auth-mascot-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0.25rem 0 0.15rem;
+  width: fit-content;
+  pointer-events: none;
+  user-select: none;
+}
+
+.auth-mascot {
+  display: block;
+  width: clamp(190px, 24vw, 260px);
+  height: auto;
+  filter: drop-shadow(0 12px 22px rgba(9, 119, 57, 0.12));
+  animation: mascotFloat 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-mascot-shadow {
+  display: block;
+  width: clamp(118px, 15vw, 162px);
+  height: 14px;
+  margin: 2px auto 0;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(9, 119, 57, 0.24) 0%, rgba(9, 119, 57, 0.08) 55%, transparent 80%);
+  filter: blur(4px);
+  animation: mascotShadowPulse 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes mascotFloat {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -11px, 0) rotate(-0.8deg);
+  }
+}
+
+@keyframes mascotShadowPulse {
+  0%, 100% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleX(0.84) scaleY(0.85);
+    opacity: 0.52;
+  }
+}
+
+@media (max-width: 860px) {
+  .auth-mascot-wrap {
+    align-items: center;
+    margin: 0.35rem auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-mascot,
+  .auth-mascot-shadow {
+    animation: none !important;
+  }
+}
+
+/* =====================================================================
+   v20 SINGLE-VIEWPORT AUTH PAGE (NO SCROLL AT 100% ZOOM ON DESKTOP)
+   Fits navbar + hero + flipped mascot + pillars + auth card + compact
+   single-row black footer cleanly inside one 100dvh viewport.
+   ===================================================================== */
+.site-shell.is-auth {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-shell.is-auth .site-header {
+  flex: 0 0 auto;
+}
+
+.site-shell.is-auth .header-bar {
+  min-height: 58px;
+}
+
+.site-shell.is-auth .page-main {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 0 !important;
+}
+
+.site-shell.is-auth .content-container.stack-lg {
+  width: 100%;
+  gap: 0.65rem;
+}
+
+.site-shell.is-auth .auth-page {
+  padding: 0 !important;
+}
+
+.site-shell.is-auth .auth-hero {
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 405px);
+  gap: clamp(1.75rem, 4vw, 3.75rem);
+  align-items: center;
+}
+
+.site-shell.is-auth .auth-hero-copy {
+  gap: 0.85rem;
+}
+
+.site-shell.is-auth .auth-display {
+  font-size: clamp(2rem, 3.65vw, 3rem);
+  line-height: 1.04;
+}
+
+.site-shell.is-auth .auth-lead {
+  font-size: 0.94rem;
+  line-height: 1.48;
+  max-width: 48ch;
+}
+
+.auth-media-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+.site-shell.is-auth .auth-mascot-wrap {
+  margin: 0;
+  align-items: center;
+}
+
+.site-shell.is-auth .auth-mascot {
+  width: clamp(165px, 19vw, 220px);
+}
+
+.site-shell.is-auth .auth-mascot-shadow {
+  width: clamp(102px, 12vw, 138px);
+  height: 11px;
+}
+
+.site-shell.is-auth .auth-pillars {
+  margin: 0;
+  gap: 0.72rem;
+}
+
+.site-shell.is-auth .auth-pillars li {
+  align-items: center;
+  gap: 0.68rem;
+}
+
+.site-shell.is-auth .auth-pillar-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.site-shell.is-auth .auth-pillar-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.site-shell.is-auth .auth-pillars strong {
+  font-size: 0.88rem;
+  margin-bottom: 0;
+}
+
+.site-shell.is-auth .auth-pillars p {
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.site-shell.is-auth .auth-card {
+  padding: 1.3rem 1.45rem 1.4rem;
+  gap: 0.9rem;
+  border-radius: 22px;
+}
+
+.site-shell.is-auth .auth-card-title {
+  font-size: 1.24rem;
+}
+
+.site-shell.is-auth .auth-card-sub {
+  font-size: 0.82rem;
+}
+
+.site-shell.is-auth .form-stack {
+  gap: 0.72rem;
+}
+
+.site-shell.is-auth .form-control {
+  min-height: 40px;
+  padding: 0.5rem 0.75rem;
+}
+
+.site-shell.is-auth .auth-submit {
+  min-height: 42px;
+  margin-top: 0.1rem;
+}
+
+/* Ultra-clean single-row black auth footer */
+.auth-footer-compact {
+  flex: 0 0 auto;
+  padding: 0 !important;
+  border-top: 1px solid #1b221d;
+}
+
+.auth-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 50px;
+  padding: 0.4rem 0;
+}
+
+.brand-mark-sm {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 8px !important;
+}
+
+.brand-mark-sm svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+.auth-footer-credit {
+  font-size: 0.78rem;
+  color: #a9b5ac;
+  font-weight: 500;
+}
+
+@media (min-width: 900px) and (min-height: 620px) {
+  .site-shell.is-auth {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 899px) {
+  .site-shell.is-auth .auth-hero {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .auth-media-row {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    justify-items: center;
+  }
+
+  .site-shell.is-auth .auth-pillars {
+    width: 100%;
+    max-width: 360px;
+  }
+
+  .auth-footer-bar {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.7rem 0;
+  }
+}
+
+/* =====================================================================
+   v21 ZERO-GAP GRID + BALANCED MASCOT STAGE + FULL COMPACT BLACK FOOTER
+   Eliminates the dead white strip under the navbar, restores the full
+   4-column black footer in a crisp compact proportion, and structures
+   the floating meditating character cleanly beside carded pillars.
+   ===================================================================== */
+
+/* Grid starts flush directly under the navbar green line & runs to footer */
+.site-shell.is-auth .page-main {
+  position: relative;
+  overflow: hidden;
+  padding: 0.9rem 0 !important;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+
+.site-shell.is-auth .auth-page {
+  position: static !important;
+}
+
+.site-shell.is-auth .auth-page::before {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.068) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.068) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center top;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 1) 18%,
+    rgba(0, 0, 0, 1) 82%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 1) 18%,
+    rgba(0, 0, 0, 1) 82%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+}
+
+/* Balanced left hero + structured mascot stage + crisp mini-pillar cards */
+.site-shell.is-auth .auth-hero {
+  grid-template-columns: minmax(0, 1.28fr) minmax(330px, 410px);
+  gap: clamp(1.5rem, 3.8vw, 3.25rem);
+  align-items: center;
+}
+
+.site-shell.is-auth .auth-hero-copy {
+  gap: 0.75rem;
+}
+
+.site-shell.is-auth .auth-display {
+  font-size: clamp(2.15rem, 3.6vw, 2.95rem);
+  letter-spacing: -0.04em;
+}
+
+.site-shell.is-auth .auth-lead {
+  font-size: 0.94rem;
+  max-width: 50ch;
+}
+
+.site-shell.is-auth .auth-media-row {
+  display: grid;
+  grid-template-columns: minmax(215px, 250px) minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: stretch;
+  margin-top: 0.45rem;
+}
+
+/* Subtle architectural stage holding the floating green character */
+.auth-mascot-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem 0.65rem 0.65rem;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(9, 119, 57, 0.12);
+  box-shadow: 0 12px 30px rgba(9, 119, 57, 0.06);
+  backdrop-filter: blur(6px);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease;
+}
+
+.auth-mascot-stage:hover {
+  transform: translateY(-2px);
+  border-color: rgba(117, 179, 62, 0.34);
+}
+
+.site-shell.is-auth .auth-mascot {
+  width: clamp(175px, 18vw, 215px);
+}
+
+/* Sleek compact mini-cards for the 3 pillars aligning top-to-bottom with the mascot stage */
+.site-shell.is-auth .auth-pillars {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.site-shell.is-auth .auth-pillars li {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(0, 0, 0, 0.065);
+  border-radius: 16px;
+  padding: 0.65rem 0.85rem;
+  box-shadow: 0 4px 14px rgba(15, 20, 16, 0.035);
+  backdrop-filter: blur(6px);
+}
+
+.site-shell.is-auth .auth-pillars li:hover {
+  border-color: rgba(117, 179, 62, 0.36);
+  box-shadow: 0 8px 18px rgba(9, 119, 57, 0.08);
+}
+
+/* Full 4-column black footer — tuned compactly on auth page so everything fits 100% viewport */
+.site-shell.is-auth .site-footer {
+  flex: 0 0 auto;
+  padding: 0 !important;
+}
+
+.site-shell.is-auth .footer-grid {
+  padding: 0.85rem 0 0.65rem !important;
+  gap: 0.75rem 1.75rem !important;
+}
+
+.site-shell.is-auth .footer-brand-copy,
+.site-shell.is-auth .footer-sim-copy {
+  font-size: 0.75rem !important;
+  line-height: 1.38 !important;
+  margin-top: 0.25rem !important;
+}
+
+.site-shell.is-auth .footer-heading {
+  font-size: 0.78rem !important;
+  margin-bottom: 0.3rem !important;
+}
+
+.site-shell.is-auth .footer-links {
+  gap: 0.16rem !important;
+  font-size: 0.76rem !important;
+}
+
+.site-shell.is-auth .footer-bottom {
+  padding: 0.5rem 0 !important;
+  font-size: 0.74rem !important;
+}
+
+@media (min-width: 900px) and (min-height: 680px) {
+  .site-shell.is-auth {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 899px) {
+  .site-shell.is-auth .auth-media-row {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-mascot-stage {
+    max-width: 320px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+/* =====================================================================
+   v22 EDGE-TO-EDGE BLACK GRID + ZERO GREEN TINTS + CLEAN UNBOXED MASCOT
+   ===================================================================== */
+
+/* Put the black hairline grid directly on .page-main so it starts at pixel 0
+   right underneath the navbar green border and runs seamlessly to the footer
+   (never trapped by .page-stage transform/animation!). */
+.site-shell.is-auth .page-main {
+  background-color: #ffffff !important;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.068) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.068) 1px, transparent 1px) !important;
+  background-size: 40px 40px !important;
+  background-position: center top !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.site-shell.is-auth .auth-page::before,
+.site-shell.is-auth .auth-page::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Remove the boxed stage around the mascot -> float directly on the black grid */
+.site-shell.is-auth .auth-mascot-stage {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+.site-shell.is-auth .auth-mascot-stage:hover {
+  transform: none !important;
+}
+
+/* Neutral shadows on mascot (zero green tint!) */
+.site-shell.is-auth .auth-mascot {
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.1)) !important;
+}
+
+.site-shell.is-auth .auth-mascot-shadow {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.06) 55%, transparent 80%) !important;
+}
+
+/* Remove mini-card boxes around the 3 pillars -> clean directly on the grid */
+.site-shell.is-auth .auth-pillars {
+  justify-content: center !important;
+  gap: 0.85rem !important;
+}
+
+.site-shell.is-auth .auth-pillars li {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0.15rem 0 !important;
+  border-radius: 0 !important;
+}
+
+.site-shell.is-auth .auth-pillars li:hover {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Pure neutral borders & shadows on auth card and segmented toggle (NO green tint!) */
+.site-shell.is-auth .auth-card {
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.075), 0 2px 8px rgba(0, 0, 0, 0.03) !important;
+}
+
+.site-shell.is-auth .auth-card:hover {
+  border-color: rgba(0, 0, 0, 0.16) !important;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.095), 0 4px 12px rgba(0, 0, 0, 0.04) !important;
+}
+
+.site-shell.is-auth .auth-segmented {
+  background: #f2f2f2 !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+}
+
+.site-shell.is-auth .auth-seg-thumb {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.09), 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}

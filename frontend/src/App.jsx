@@ -325,14 +325,53 @@ export default function App() {
     email_notifications_enabled: true,
   })
 
+  const [transitionPhase, setTransitionPhase] = useState('idle')
+  const transitionTimersRef = useRef([])
+
+  const clearTransitionTimers = useCallback(() => {
+    transitionTimersRef.current.forEach((id) => window.clearTimeout(id))
+    transitionTimersRef.current = []
+  }, [])
+
+  useEffect(() => clearTransitionTimers, [clearTransitionTimers])
+
   const navigate = useCallback((nextView) => {
     const targetPath = VIEW_TO_PATH[nextView] || '/'
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({ view: nextView }, '', targetPath)
+    if (nextView === view) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
     }
-    setView(nextView)
-    window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [])
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ view: nextView }, '', targetPath)
+      }
+      setView(nextView)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      return
+    }
+
+    clearTransitionTimers()
+    setTransitionPhase('in')
+
+    const swapTimer = window.setTimeout(() => {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ view: nextView }, '', targetPath)
+      }
+      setView(nextView)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      setTransitionPhase('out')
+    }, 260)
+
+    const doneTimer = window.setTimeout(() => {
+      setTransitionPhase('idle')
+    }, 620)
+
+    transitionTimersRef.current = [swapTimer, doneTimer]
+  }, [view, clearTransitionTimers])
 
   function handleNavClick(e, targetView) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
@@ -626,12 +665,21 @@ export default function App() {
   const primaryNavItems = PRIMARY_NAV_IDS.map((id) => ALL_ROUTES.find((r) => r.id === id))
 
   return (
-    <div className="site-shell">
+    <div className={`site-shell ${!user ? 'is-auth' : ''}`}>
+      <div className={`page-curtain ${transitionPhase}`} aria-hidden="true">
+        <div className="page-curtain-accent" />
+        <div className="page-curtain-main">
+          <div className="page-curtain-badge">
+            <BrandLogo />
+          </div>
+        </div>
+      </div>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
       <header className="site-header">
+        <div key={`route-bar-${view}`} className="route-progress-bar" aria-hidden="true" />
         <div className="content-container header-bar">
           <a href="/" className="brand-link" onClick={(e) => handleNavClick(e, 'today')}>
             <span className="brand-mark">
@@ -706,34 +754,101 @@ export default function App() {
           )}
 
           {!user ? (
-            <div>
-              <section className="landing-hero" aria-labelledby="landing-title">
-                <div className="stack-md">
-                  <h1 id="landing-title" className="hero-display">
-                    Study planner built like a living garden
+            <div className="page-stage auth-page">
+              <section className="auth-hero" aria-labelledby="landing-title">
+                <div className="auth-hero-copy">
+                  <h1 id="landing-title" className="auth-display">
+                    Study planner built like a{' '}
+                    <span className="auth-highlight">living garden</span>
                   </h1>
-                  <p className="hero-copy">
+                  <p className="auth-lead">
                     Organize topics, run focus blocks that pause when you leave the tab, and explain ideas back to Bleep so your memory stays fresh.
                   </p>
-                  <div className="action-row">
-                    <span className="status-badge healthy">Django session auth</span>
-                    <span className="status-badge info">Isometric meadow garden</span>
+
+                  <div className="auth-media-row">
+                    <div className="auth-mascot-stage" aria-hidden="true">
+                      <div className="auth-mascot-wrap">
+                        <img
+                          src="/meditating-sprout.png"
+                          alt=""
+                          className="auth-mascot"
+                          width="340"
+                          height="236"
+                          draggable="false"
+                        />
+                        <span className="auth-mascot-shadow" />
+                      </div>
+                    </div>
+
+                    <ul className="auth-pillars" aria-label="How Sproutly works">
+                      <li>
+                        <span className="auth-pillar-icon" aria-hidden="true">
+                          <SproutOutlineIcon />
+                        </span>
+                        <div>
+                          <strong>Living topics</strong>
+                          <p>Sprouts grow as you review.</p>
+                        </div>
+                      </li>
+                      <li>
+                        <span className="auth-pillar-icon" aria-hidden="true">
+                          <ClockIcon />
+                        </span>
+                        <div>
+                          <strong>Focused sessions</strong>
+                          <p>Auto-pauses if you switch tabs.</p>
+                        </div>
+                      </li>
+                      <li>
+                        <span className="auth-pillar-icon" aria-hidden="true">
+                          <ChatIcon />
+                        </span>
+                        <div>
+                          <strong>Teach Bleep</strong>
+                          <p>Explain ideas to boost recall.</p>
+                        </div>
+                      </li>
+                    </ul>
                   </div>
                 </div>
 
-                <section className="panel stack-md" aria-labelledby="auth-heading">
-                  <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
-                    <h2 id="auth-heading" className="section-heading">
-                      {authMode === 'login' ? 'Sign in' : 'Create account'}
-                    </h2>
+                <section className="auth-card" aria-labelledby="auth-heading">
+                  <div
+                    className="auth-segmented"
+                    role="tablist"
+                    aria-label="Authentication mode"
+                    data-mode={authMode}
+                  >
+                    <span className="auth-seg-thumb" aria-hidden="true" />
                     <button
                       type="button"
-                      className="inline-link"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: '0.84rem' }}
-                      onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                      role="tab"
+                      aria-selected={authMode === 'login'}
+                      className={`auth-seg-btn ${authMode === 'login' ? 'active' : ''}`}
+                      onClick={() => setAuthMode('login')}
                     >
-                      {authMode === 'login' ? 'Need an account?' : 'Have an account?'}
+                      Sign in
                     </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authMode === 'register'}
+                      className={`auth-seg-btn ${authMode === 'register' ? 'active' : ''}`}
+                      onClick={() => setAuthMode('register')}
+                    >
+                      Create account
+                    </button>
+                  </div>
+
+                  <div key={`head-${authMode}`} className="auth-card-head auth-swap">
+                    <h2 id="auth-heading" className="auth-card-title">
+                      {authMode === 'login' ? 'Welcome back' : 'Start your garden'}
+                    </h2>
+                    <p className="auth-card-sub">
+                      {authMode === 'login'
+                        ? 'Enter your details to continue studying.'
+                        : 'Create your account in a few seconds.'}
+                    </p>
                   </div>
 
                   <form className="form-stack" onSubmit={handleAuthSubmit}>
@@ -747,14 +862,14 @@ export default function App() {
                         required
                         className="form-control"
                         autoComplete="username"
-                        placeholder={authMode === 'login' ? 'student_sam' : 'choose_username'}
+                        placeholder={authMode === 'login' ? 'Enter username or email' : 'Choose a username'}
                         value={authForm.username}
                         onChange={(e) => setAuthForm((p) => ({ ...p, username: e.target.value }))}
                       />
                     </div>
 
                     {authMode === 'register' && (
-                      <div className="field">
+                      <div className="field auth-field-reveal">
                         <label htmlFor="auth-email">Email address</label>
                         <input
                           id="auth-email"
@@ -783,40 +898,19 @@ export default function App() {
                       />
                     </div>
 
-                    <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={authBusy}>
+                    <button
+                      type="submit"
+                      className="btn-primary auth-submit"
+                      disabled={authBusy}
+                    >
                       {authBusy ? 'Please wait…' : authMode === 'login' ? 'Sign in' : 'Create account'}
                     </button>
                   </form>
-
-                  <p className="field-hint">
-                    Demo: <code>student_sam</code> / <code>sproutly123</code>
-                  </p>
                 </section>
-              </section>
-
-              <section className="open-columns" aria-label="How Sproutly works">
-                <div className="open-column stack-sm">
-                  <h2 className="sub-heading">1. Living topics</h2>
-                  <p className="record-meta">
-                    Every topic sprouts on your isometric meadow and grows taller as you review it.
-                  </p>
-                </div>
-                <div className="open-column stack-sm">
-                  <h2 className="sub-heading">2. Overdue weeds</h2>
-                  <p className="record-meta">
-                    Unfinished homework past its due date appears as weeds along the meadow edge.
-                  </p>
-                </div>
-                <div className="open-column stack-sm">
-                  <h2 className="sub-heading">3. Teach Bleep</h2>
-                  <p className="record-meta">
-                    Explain any topic in your own words to score recall and water drooping plants.
-                  </p>
-                </div>
               </section>
             </div>
           ) : (
-            <>
+            <div key={view} className={`page-stage ${view === 'garden' ? 'page-stage-garden' : ''}`}>
               {view === 'today' && (
                 <div className="stack-lg">
                   <div className="page-header">
@@ -974,7 +1068,7 @@ export default function App() {
                         </select>
                       </div>
 
-                      <div className="timer-face" aria-live="off">
+                      <div className="timer-face" data-running={timerRunning ? 'true' : 'false'} aria-live="off">
                         <p className="timer-clock">{formatClock(timerSeconds)}</p>
                         <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>
                       </div>
@@ -1548,7 +1642,7 @@ export default function App() {
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       </main>
