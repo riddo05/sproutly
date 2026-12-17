@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Focus Timer | Sproutly{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto space-y-6 pb-16 md:pb-0">
+    <div class="border-b border-border pb-4">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Deep Study</p>
+        <h1 class="font-serif text-3xl sm:text-4xl text-ink italic mt-1">Focus Timer</h1>
+    </div>
+
+    {% if topics %}
+    <div class="bg-surface border border-border p-6 space-y-6">
+        <form id="focus-form" method="post" action="{% if topic %}{% url 'garden:focus' topic.pk %}{% else %}{% url 'garden:focus_index' %}{% endif %}" class="space-y-5">
+            {% csrf_token %}
+            <input type="hidden" name="focused_seconds" id="id_focused_seconds" value="0">
+
+            <div class="space-y-1">
+                <label for="id_topic_id" class="block text-[10px] uppercase tracking-[0.18em] text-muted font-semibold">Chosen Topic</label>
+                <select name="topic_id" id="id_topic_id" class="form-input">
+                    {% for t in topics %}
+                    <option value="{{ t.pk }}" {% if topic and t.pk == topic.pk %}selected{% endif %}>
+                        {{ t.subject.name }} — {{ t.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="text-center py-4 border-y border-border space-y-2">
+                <p id="focus-display" class="font-serif text-6xl text-ink tabular-nums">00:00</p>
+                <p id="focus-status" class="text-xs text-muted">Press Start to begin. Timer pauses if you switch tabs.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-4">
+                <button type="button" id="focus-start-btn" class="btn-primary">Start</button>
+                <button type="button" id="focus-stop-btn" class="btn-secondary">Stop &amp; Teach Check</button>
+            </div>
+        </form>
+    </div>
+    {% else %}
+    <div class="bg-surface border border-border p-6 space-y-3 text-sm text-muted">
+        <p>Add a subject and topic first before starting a focus session.</p>
+        <a href="{% url 'garden:subjects' %}" class="btn-primary">Go to Subjects</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if topics %}
+<script>
+  (function () {
+    const displayEl = document.getElementById("focus-display");
+    const statusEl = document.getElementById("focus-status");
+    const startBtn = document.getElementById("focus-start-btn");
+    const stopBtn = document.getElementById("focus-stop-btn");
+    const secondsInput = document.getElementById("id_focused_seconds");
+    const form = document.getElementById("focus-form");
+
+    let seconds = 0;
+    let running = false;
+    let pausedByTab = false;
+    let intervalId = null;
+
+    function renderTime() {
+      const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
+      const secs = String(seconds % 60).padStart(2, "0");
+      displayEl.textContent = mins + ":" + secs;
+    }
+
+    function startTimer() {
+      if (running) return;
+      running = true;
+      pausedByTab = false;
+      startBtn.disabled = true;
+      statusEl.textContent = "Focusing...";
+      intervalId = setInterval(function () {
+        seconds += 1;
+        renderTime();
+      }, 1000);
+    }
+
+    function pauseTimer(reason) {
+      if (!running) return;
+      clearInterval(intervalId);
+      intervalId = null;
+      running = false;
+      startBtn.disabled = false;
+      statusEl.textContent = reason;
+    }
+
+    startBtn.addEventListener("click", startTimer);
+
+    // Pause automatically when the browser tab is hidden, resume when visible again
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && running) {
+        pausedByTab = true;
+        pauseTimer("Paused while tab is hidden.");
+      } else if (!document.hidden && pausedByTab) {
+        startTimer();
+      }
+    });
+
+    stopBtn.addEventListener("click", function () {
+      clearInterval(intervalId);
+      secondsInput.value = String(seconds);
+      form.submit();
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

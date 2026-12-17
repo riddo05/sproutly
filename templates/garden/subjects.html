@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Subjects | Sproutly{% endblock %}
+
+{% block content %}
+<div class="space-y-10 pb-16 md:pb-0">
+
+    <div class="border-b border-border pb-4">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Garden Beds</p>
+        <h1 class="font-serif text-3xl sm:text-4xl text-ink italic mt-1">Subjects &amp; Topics</h1>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+        <!-- Left column: Subjects list -->
+        <div class="lg:col-span-7 space-y-5">
+            {% for subject in subjects %}
+            <section class="bg-surface border border-border p-6 space-y-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+                    <h2 class="font-serif text-2xl text-ink italic">{{ subject.name }}</h2>
+                    {% if subject.exam_date %}
+                    <span class="text-[11px] uppercase tracking-[0.16em] text-muted">
+                        Exam: {{ subject.exam_date|date:"M j, Y" }}
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if subject.topics.all %}
+                <ul class="divide-y divide-border">
+                    {% for topic in subject.topics.all %}
+                    <li class="py-2.5 space-y-1">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="text-sm font-medium text-ink">{{ topic.name }}</span>
+                            <span class="text-[11px] text-muted">
+                                Last reviewed {{ topic.last_reviewed|date:"M j, Y" }}
+                            </span>
+                        </div>
+                        {% if topic.keywords %}
+                        <p class="text-xs text-muted">Keywords: {{ topic.keywords }}</p>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-xs text-muted">No topics yet. Add one using the form.</p>
+                {% endif %}
+            </section>
+            {% empty %}
+            <div class="bg-surface border border-border p-6 text-sm text-muted">
+                You have no subjects yet. Add your first subject on the right to start your garden.
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Right column: Plain Django forms -->
+        <div class="lg:col-span-5 space-y-6">
+            <section class="bg-surface border border-border p-6 space-y-4">
+                <h2 class="font-serif text-2xl text-ink italic border-b border-border pb-2">Add Subject</h2>
+                <form method="POST" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_subject">
+                    {{ subject_form.as_p }}
+                    <button type="submit" class="btn-primary w-full">Save Subject</button>
+                </form>
+            </section>
+
+            <section class="bg-surface border border-border p-6 space-y-4">
+                <h2 class="font-serif text-2xl text-ink italic border-b border-border pb-2">Add Topic</h2>
+                {% if subjects %}
+                <form method="POST" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_topic">
+                    {{ topic_form.as_p }}
+                    <button type="submit" class="btn-primary w-full">Save Topic</button>
+                </form>
+                {% else %}
+                <p class="text-xs text-muted">Create a subject first before adding a topic.</p>
+                {% endif %}
+            </section>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

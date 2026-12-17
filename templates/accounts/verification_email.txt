@@ -1,0 +1,9 @@
+Welcome to Sproutly, {{ user.username }}.
+
+Please confirm your email address to activate your account and open your Smart Study Space:
+
+{{ verify_url }}
+
+If you did not create an account on Sproutly, you can safely ignore this email.
+
+— Sproutly

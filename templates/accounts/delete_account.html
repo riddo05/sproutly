@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Account | Sproutly{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto py-8 space-y-6">
+    <div class="border-b border-border pb-4 space-y-1">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-muted">Account Settings</p>
+        <h1 class="font-serif text-3xl text-ink italic">Delete account</h1>
+    </div>
+
+    {% if error_message %}
+    <div class="py-2.5 px-4 border border-accent bg-surface text-xs text-ink">{{ error_message }}</div>
+    {% endif %}
+
+    {% if step == 'reauth' %}
+    <div class="bg-surface border border-border p-6 space-y-5">
+        <p class="text-xs text-ink leading-relaxed">
+            Before permanently deleting <strong>{{ user.username }}</strong>, please verify your identity.
+        </p>
+        {% if has_password %}
+        <form method="POST" action="{% url 'accounts:delete_account' %}" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="verify_password">
+            <div class="space-y-1">
+                <label for="id_password" class="block text-[10px] uppercase tracking-[0.18em] text-muted font-semibold">Current Password</label>
+                <input type="password" name="password" id="id_password" required class="form-input" placeholder="••••••••" autofocus>
+            </div>
+            <button type="submit" class="btn-primary w-full">Continue</button>
+        </form>
+        {% else %}
+        <a href="{% url 'accounts:delete_account' %}?start_google_reauth=1" class="btn-secondary w-full">Re-authenticate with Google</a>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="bg-surface border border-border p-6 space-y-5">
+        <p class="text-xs text-ink leading-relaxed">
+            This permanently deletes your subjects, tasks, focus sessions, and profile. This action cannot be undone.
+        </p>
+        <form method="POST" action="{% url 'accounts:delete_account' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="confirm_delete">
+            <button type="submit" class="btn-primary w-full">Permanently Delete Account</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="text-center text-[11px] uppercase tracking-[0.18em] text-muted">
+        <a href="{% url 'accounts:settings' %}" class="hover:text-ink">Back to Settings</a>
+    </div>
+</div>
+{% endblock %}

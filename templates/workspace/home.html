@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Sproutly — Your Smart Study Space{% endblock %}
+
+{% block content %}
+<div class="py-6 sm:py-14 space-y-16">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center border-b border-border pb-14">
+        <div class="lg:col-span-7 space-y-5">
+            <p class="text-[10px] uppercase tracking-[0.26em] text-accent font-semibold">
+                Your Smart Study Space
+            </p>
+            <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl text-ink italic tracking-tight leading-[1.06]">
+                A calm workspace for focused study
+            </h1>
+            <p class="text-sm text-muted leading-relaxed max-w-lg">
+                Plan your subjects, run distraction-free focus timers, check off assignments, and track your daily study momentum in one quiet place.
+            </p>
+            <div class="flex flex-wrap items-center gap-5 pt-2">
+                <a href="{% url 'accounts:register' %}" class="btn-primary">
+                    Start Your Study Space
+                </a>
+                <a href="{% url 'accounts:login' %}" class="text-[11px] uppercase tracking-[0.2em] text-muted hover:text-ink border-b border-transparent hover:border-ink pb-0.5 transition-colors">
+                    Sign In →
+                </a>
+            </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-surface border border-border p-6 sm:p-8 space-y-6">
+            <div class="flex items-center justify-between border-b border-border pb-3">
+                <span class="text-[10px] uppercase tracking-[0.22em] text-muted">Sample Focus Block</span>
+                <span class="text-[10px] uppercase tracking-[0.2em] text-accent font-semibold">25:00</span>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <p class="text-[10px] uppercase tracking-[0.2em] text-muted">Today's Goal</p>
+                    <p class="font-serif text-3xl text-ink italic mt-1">95 / 120 min</p>
+                    <div class="h-[2px] bg-border mt-2">
+                        <div class="h-full bg-accent w-[79%]"></div>
+                    </div>
+                </div>
+                <div class="divide-y divide-border border-t border-border pt-2 text-xs">
+                    <div class="py-2.5 flex items-center justify-between">
+                        <span class="text-ink">Organic Chemistry — Problem Set 4</span>
+                        <span class="text-[10px] uppercase tracking-[0.16em] text-accent">High</span>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between">
+                        <span class="text-muted line-through">Algorithms — Graph Traversal Notes</span>
+                        <span class="text-[10px] uppercase tracking-[0.16em] text-muted">Done</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="bg-surface border border-border p-6 sm:p-8 space-y-4">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">How to use Sproutly</p>
+        <h2 class="font-serif text-2xl sm:text-3xl text-ink italic">Your study space as a living garden</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2 text-xs text-muted leading-relaxed">
+            <div class="space-y-1">
+                <p class="text-ink font-semibold uppercase tracking-[0.14em] text-[11px]">1. Add Subjects &amp; Topics</p>
+                <p>Each subject is a flower bed, and each topic is a plant with keywords you want to remember.</p>
+            </div>
+            <div class="space-y-1">
+                <p class="text-ink font-semibold uppercase tracking-[0.14em] text-[11px]">2. Track Homework in My Work</p>
+                <p>Add assignments with due dates. Overdue unfinished tasks grow like weeds until you check them off.</p>
+            </div>
+            <div class="space-y-1">
+                <p class="text-ink font-semibold uppercase tracking-[0.14em] text-[11px]">3. Water Plants by Studying</p>
+                <p>Plants wilt as time passes since your last review and recover as soon as you study them again.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <div class="border border-border p-6 space-y-2 bg-bg">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Focus Timer</p>
+            <h2 class="font-serif text-2xl text-ink italic">Deep work blocks</h2>
+            <p class="text-xs text-muted leading-relaxed">Run Pomodoro or 50-minute deep work intervals and log finished sessions straight to your weekly goal.</p>
+        </div>
+        <div class="border border-border p-6 space-y-2 bg-bg">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Subjects & Tasks</p>
+            <h2 class="font-serif text-2xl text-ink italic">Clear daily priorities</h2>
+            <p class="text-xs text-muted leading-relaxed">Group deadlines by subject with weekly minute targets so you always know what deserves your next hour.</p>
+        </div>
+        <div class="border border-border p-6 space-y-2 bg-bg">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Consistency</p>
+            <h2 class="font-serif text-2xl text-ink italic">Streaks & export</h2>
+            <p class="text-xs text-muted leading-relaxed">Track consecutive study days and export your complete study history as CSV or JSON whenever you want.</p>
+        </div>
+    </section>
+</div>
+{% endblock %}

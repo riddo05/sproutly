@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Settings | Sproutly{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto space-y-8">
+    <div class="border-b border-border pb-6 flex items-end justify-between gap-4">
+        <div>
+            <h1 class="font-serif text-3xl text-ink italic">Study Space Settings</h1>
+            <p class="text-xs text-muted mt-1">Default focus block durations and preferences.</p>
+        </div>
+        <a href="{% url 'workspace:home' %}" class="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">← Home</a>
+    </div>
+
+    <form method="POST" class="space-y-6 bg-surface border border-border p-6">
+        {% csrf_token %}
+
+        <div class="space-y-5">
+            {% for field in form %}
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border/60 last:border-b-0 last:pb-0">
+                <label for="{{ field.id_for_label }}" class="text-xs font-medium text-ink">{{ field.label }}</label>
+                <div class="w-full sm:w-44">{{ field }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="pt-4 flex items-center justify-between gap-4 border-t border-border">
+            <a href="{% url 'workspace:export_data' %}?format=json" class="text-[11px] uppercase tracking-[0.16em] text-accent hover:text-ink">Export JSON Backup</a>
+            <button type="submit" class="btn-primary">Save Settings</button>
+        </div>
+    </form>
+
+    <div class="pt-6 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="font-serif text-xl text-ink italic">Delete account</h2>
+            <p class="text-xs text-muted">Permanently remove your account, subjects, tasks, and focus logs.</p>
+        </div>
+        <a href="{% url 'accounts:delete_account' %}" class="btn-secondary">Delete Account</a>
+    </div>
+</div>
+{% endblock %}

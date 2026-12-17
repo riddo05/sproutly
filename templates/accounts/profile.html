@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Profile | Sproutly{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-8">
+    <div class="bg-surface border border-border p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-start gap-6">
+        <div class="w-20 h-20 bg-bg border border-border flex items-center justify-center shrink-0 overflow-hidden">
+            {% if profile.avatar_url %}
+                <img src="{{ profile.avatar_url }}" alt="{{ profile.display_name|default:profile_user.username }}" class="w-full h-full object-cover">
+            {% else %}
+                <span class="font-serif text-2xl italic text-ink uppercase">{{ profile_user.username|slice:":2" }}</span>
+            {% endif %}
+        </div>
+
+        <div class="flex-1 text-center sm:text-left space-y-2">
+            <h1 class="font-serif text-3xl text-ink italic">{{ profile.display_name|default:profile_user.username }}</h1>
+            <p class="text-[11px] uppercase tracking-[0.2em] text-muted">@{{ profile_user.username }}</p>
+            {% if profile.study_track %}
+            <p class="text-xs text-accent font-medium">{{ profile.study_track }} · {{ profile.daily_study_goal_minutes }} min/day goal</p>
+            {% else %}
+            <p class="text-xs text-muted">Daily target: {{ profile.daily_study_goal_minutes }} minutes</p>
+            {% endif %}
+            {% if profile.bio %}
+            <p class="text-xs sm:text-sm text-ink pt-1 leading-relaxed">{{ profile.bio }}</p>
+            {% endif %}
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+            <a href="{% url 'accounts:edit_profile' %}" class="btn-secondary">Edit Profile</a>
+            <a href="{% url 'accounts:settings' %}" class="btn-secondary">Settings</a>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between border-t border-border pt-6">
+        <a href="{% url 'workspace:home' %}" class="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
+            ← Back to Study Space
+        </a>
+        <div class="flex items-center gap-3">
+            <a href="{% url 'workspace:export_data' %}?format=csv" class="btn-secondary text-[10px]">Export Study Log (CSV)</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

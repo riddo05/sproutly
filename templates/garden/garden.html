@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Study Garden | Sproutly{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pb-16 md:pb-0">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+        <div>
+            <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Living Memory View</p>
+            <h1 class="font-serif text-3xl sm:text-4xl text-ink italic mt-1">Your Study Garden</h1>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="px-3 py-1.5 border border-border bg-surface text-xs text-ink">
+                Garden health {{ state.health|floatformat:2 }}
+            </span>
+            <button type="button" id="study-next-btn" class="btn-primary">Study Next</button>
+        </div>
+    </div>
+
+    <div class="scene" id="garden"></div>
+
+    <p id="study-next-why" class="why text-sm text-ink hidden"></p>
+    <p class="text-xs text-muted">Tap any plant to teach it to Bleep.</p>
+
+    <div class="legend">
+        <span>🌸 bloom = you remember it</span>
+        <span>🥀 drooping = you're forgetting</span>
+        <span>🌿 weeds = late homework</span>
+        <span>📏 taller = studied more</span>
+    </div>
+</div>
+
+{{ state|json_script:"garden-data" }}
+<script src="{% static 'garden/garden.js' %}"></script>
+<script>
+  const data = JSON.parse(document.getElementById("garden-data").textContent);
+  const teachUrl = "{% url 'garden:teach' 0 %}";   // ends with /0/
+  const gardenEl = document.getElementById("garden");
+  renderGarden(gardenEl, data, {
+    popId: {{ pop_id|default:"null" }},
+    onPlant: id => location.href = teachUrl.replace("/0/", "/" + id + "/")
+  });
+
+  document.getElementById("study-next-btn").addEventListener("click", function () {
+    highlightStudyNext(gardenEl);
+    const whyEl = document.getElementById("study-next-why");
+    whyEl.textContent = data.why;
+    whyEl.classList.remove("hidden");
+  });
+</script>
+{% endblock %}

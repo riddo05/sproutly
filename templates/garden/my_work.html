@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}My Work | Sproutly{% endblock %}
+
+{% block content %}
+<div class="space-y-10 pb-16 md:pb-0">
+
+    <div class="border-b border-border pb-4">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Homework &amp; Deadlines</p>
+        <h1 class="font-serif text-3xl sm:text-4xl text-ink italic mt-1">My Work</h1>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+        <!-- Left column: Tasks sorted by due date -->
+        <div class="lg:col-span-7 bg-surface border border-border p-6 space-y-4">
+            <h2 class="font-serif text-2xl text-ink italic border-b border-border pb-2">Tasks</h2>
+
+            {% if tasks %}
+            <ul class="divide-y divide-border">
+                {% for task in tasks %}
+                <li class="py-3 flex items-center justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <form method="POST" action="{% url 'garden:toggle_task' task.pk %}" class="pt-0.5">
+                            {% csrf_token %}
+                            <input
+                                type="checkbox"
+                                aria-label="Mark {{ task.title }} as done"
+                                {% if task.done %}checked{% endif %}
+                                onchange="this.form.submit()"
+                                class="w-4 h-4 accent-[#2E5A44] cursor-pointer"
+                            >
+                        </form>
+                        <div>
+                            <p class="text-sm {% if task.done %}line-through text-muted{% else %}text-ink font-medium{% endif %}">
+                                {{ task.title }}
+                            </p>
+                            <p class="text-xs text-muted">
+                                {% if task.subject %}{{ task.subject.name }}{% else %}General{% endif %}
+                                {% if task.due_date %} · Due {{ task.due_date|date:"M j, Y" }}{% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    {% if task.due_date and task.due_date < today and not task.done %}
+                    <span class="px-2 py-0.5 border border-red-700 text-red-700 text-[10px] font-semibold uppercase tracking-[0.16em] shrink-0">
+                        OVERDUE
+                    </span>
+                    {% elif task.done %}
+                    <span class="text-[10px] uppercase tracking-[0.16em] text-muted shrink-0">Done</span>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-xs text-muted">No tasks yet. Add your first homework task on the right.</p>
+            {% endif %}
+        </div>
+
+        <!-- Right column: Add Task form -->
+        <section class="lg:col-span-5 bg-surface border border-border p-6 space-y-4">
+            <h2 class="font-serif text-2xl text-ink italic border-b border-border pb-2">Add Task</h2>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button type="submit" class="btn-primary w-full">Save Task</button>
+            </form>
+        </section>
+
+    </div>
+</div>
+{% endblock %}

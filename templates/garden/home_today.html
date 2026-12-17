@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Today | Sproutly{% endblock %}
+
+{% block content %}
+<div class="space-y-10 pb-16 md:pb-0">
+
+    <!-- Top row: Today list + Small Progress panel -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section class="lg:col-span-8 bg-surface border border-border p-6 space-y-4">
+            <div class="border-b border-border pb-3">
+                <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">Ranked by Priority</p>
+                <h1 class="font-serif text-3xl text-ink italic mt-1">Today</h1>
+            </div>
+
+            {% if today_items %}
+            <ul class="divide-y divide-border">
+                {% for item in today_items %}
+                <li class="py-3.5 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="text-base font-medium text-ink">{{ item.title }}</p>
+                        <p class="text-xs text-muted">{{ item.reason }}</p>
+                    </div>
+                    <a href="{{ item.start_url }}" class="btn-primary shrink-0">Start</a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-sm text-muted">Nothing urgent today. Your garden is healthy and tasks are up to date.</p>
+            {% endif %}
+        </section>
+
+        <aside class="lg:col-span-4 bg-surface border border-border p-6 space-y-4">
+            <div class="border-b border-border pb-3 flex items-center justify-between">
+                <h2 class="font-serif text-2xl text-ink italic">Progress</h2>
+                <a href="{% url 'garden:progress' %}" class="text-[11px] uppercase tracking-[0.16em] text-accent border-b border-accent">Details</a>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <p class="text-[10px] uppercase tracking-[0.18em] text-muted">Minutes This Week</p>
+                    <p class="font-serif text-3xl text-ink italic">{{ week_minutes }} min</p>
+                </div>
+                <div class="border-t border-border pt-3">
+                    <p class="text-[10px] uppercase tracking-[0.18em] text-muted">Tasks Done</p>
+                    <p class="font-serif text-3xl text-ink italic">{{ tasks_done }} / {{ tasks_total }}</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Garden below -->
+    <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
+            <h2 class="font-serif text-3xl text-ink italic">Your Study Garden</h2>
+            <div class="flex items-center gap-3">
+                <span class="px-3 py-1.5 border border-border bg-surface text-xs text-ink">
+                    Garden health {{ state.health|floatformat:2 }}
+                </span>
+                <button type="button" id="study-next-btn" class="btn-primary">Study Next</button>
+            </div>
+        </div>
+
+        <div class="scene" id="garden"></div>
+        <p id="study-next-why" class="why text-sm text-ink hidden"></p>
+        <p class="text-xs text-muted">Tap any plant to teach it to Bleep.</p>
+
+        <div class="legend">
+            <span>🌸 bloom = you remember it</span>
+            <span>🥀 drooping = you're forgetting</span>
+            <span>🌿 weeds = late homework</span>
+            <span>📏 taller = studied more</span>
+        </div>
+    </section>
+
+</div>
+
+{{ state|json_script:"garden-data" }}
+<script src="{% static 'garden/garden.js' %}"></script>
+<script>
+  const data = JSON.parse(document.getElementById("garden-data").textContent);
+  const teachUrl = "{% url 'garden:teach' 0 %}";
+  const gardenEl = document.getElementById("garden");
+  renderGarden(gardenEl, data, {
+    popId: {{ pop_id|default:"null" }},
+    onPlant: id => location.href = teachUrl.replace("/0/", "/" + id + "/")
+  });
+
+  document.getElementById("study-next-btn").addEventListener("click", function () {
+    highlightStudyNext(gardenEl);
+    const whyEl = document.getElementById("study-next-why");
+    whyEl.textContent = data.why;
+    whyEl.classList.remove("hidden");
+  });
+</script>
+{% endblock %}

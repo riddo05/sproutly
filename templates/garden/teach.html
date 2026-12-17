@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Teach Bleep | Sproutly{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6 pb-16 md:pb-0">
+    <div class="border-b border-border pb-4">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-accent font-semibold">
+            {% if two_min_check %}2-Minute Teach Check{% else %}Teach to Learn{% endif %}
+        </p>
+        <h1 class="font-serif text-3xl sm:text-4xl text-ink italic mt-1">Teach Bleep</h1>
+        {% if two_min_check %}
+        <p class="text-xs text-muted mt-1">Quick 2-minute check: explain what you just studied in your own words.</p>
+        {% endif %}
+    </div>
+
+    {% if topics %}
+    <div class="bg-surface border border-border p-6 space-y-5">
+        <form method="post" action="{% if topic %}{% url 'garden:teach' topic.pk %}{% else %}{% url 'garden:teach_index' %}{% endif %}" class="space-y-4">
+            {% csrf_token %}
+
+            <div class="space-y-1">
+                <label for="id_topic_id" class="block text-[10px] uppercase tracking-[0.18em] text-muted font-semibold">Pick a Topic</label>
+                <select name="topic_id" id="id_topic_id" class="form-input">
+                    {% for t in topics %}
+                    <option value="{{ t.pk }}" {% if topic and t.pk == topic.pk %}selected{% endif %}>
+                        {{ t.subject.name }} — {{ t.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="space-y-1">
+                <label for="id_student_text" class="block text-[10px] uppercase tracking-[0.18em] text-muted font-semibold">
+                    Explain it in your own words
+                </label>
+                <textarea
+                    name="student_text"
+                    id="id_student_text"
+                    rows="4"
+                    required
+                    class="form-input"
+                    placeholder="Teach Bleep how this topic works..."
+                >{{ student_text }}</textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="btn-primary">Send to Bleep</button>
+                <a href="{% url 'garden:garden' %}" class="btn-secondary">Back to Garden</a>
+            </div>
+        </form>
+    </div>
+
+    {% if result %}
+    <section class="bg-surface border border-border p-6 space-y-4" aria-label="Bleep Feedback">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <span class="text-xs font-semibold text-ink">Score: {{ result.score }}/100</span>
+            {% if result.mode == 'live' %}
+            <span class="px-2.5 py-0.5 border border-accent text-accent text-[10px] font-semibold uppercase tracking-[0.16em]">Live AI</span>
+            {% else %}
+            <span class="px-2.5 py-0.5 border border-border text-muted text-[10px] font-semibold uppercase tracking-[0.16em]">Rules mode</span>
+            {% endif %}
+        </div>
+
+        <div class="space-y-3 text-sm">
+            <div class="border border-border bg-bg p-3">
+                <p class="text-[10px] uppercase tracking-[0.16em] text-muted mb-1">You</p>
+                <p class="text-ink">{{ student_text }}</p>
+            </div>
+            <div class="border border-accent bg-bg p-3">
+                <p class="text-[10px] uppercase tracking-[0.16em] text-accent mb-1">Bleep</p>
+                <p class="text-ink">{{ result.reply }}</p>
+            </div>
+        </div>
+
+        {% if result.missed %}
+        <div class="text-xs text-muted">
+            <span class="font-semibold text-ink">Missed ideas:</span> {{ result.missed|join:", " }}
+        </div>
+        {% else %}
+        <div class="text-xs text-accent font-medium">
+            Missed ideas: None — you covered every keyword!
+        </div>
+        {% endif %}
+
+        <p class="text-[11px] text-muted border-t border-border pt-3">
+            AI can make mistakes - check important facts with your textbook or teacher.
+        </p>
+
+        <div>
+            <a href="{% url 'garden:garden' %}" class="btn-primary">See Plant Recovery in Garden →</a>
+        </div>
+    </section>
+    {% endif %}
+
+    {% else %}
+    <div class="bg-surface border border-border p-6 space-y-3 text-sm text-muted">
+        <p>You don't have any topics yet. Add a subject and topic first.</p>
+        <a href="{% url 'garden:subjects' %}" class="btn-primary">Go to Subjects</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

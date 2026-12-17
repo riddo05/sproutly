@@ -1,0 +1,20 @@
+/* Put in: garden/static/garden/garden.css
+   Uses your site's CSS variables if you have them, with fallbacks. */
+.scene{border-radius:20px;overflow:hidden;border:1px solid var(--line,#cfe0d3);box-shadow:0 10px 30px rgba(20,60,30,.14);line-height:0}
+.scene svg{width:100%;height:auto;display:block}
+.pl{cursor:pointer}.pl text{font-family:system-ui,sans-serif;pointer-events:none}.pl:hover .sw{filter:brightness(1.08)}
+.sw{animation:sway 4.5s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(calc(var(--a)*-1))}to{transform:rotate(var(--a))}}
+.grow{animation:grow 1.1s cubic-bezier(.2,1.3,.4,1) backwards}
+@keyframes grow{from{transform:scale(.1);opacity:0}}
+.pop{animation:pop 1.2s ease-out 2}@keyframes pop{40%{transform:scale(1.18)}}
+.ring{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.3}}
+.bob{animation:bob 1.2s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-5px)}}
+.cl{animation:drift 22s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(50px)}}
+.rn{animation:rain .9s linear infinite}@keyframes rain{from{transform:translateY(0);opacity:.9}to{transform:translateY(110px);opacity:0}}
+.sun{animation:spin 50s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.fly{animation:fly 7s ease-in-out infinite alternate}@keyframes fly{to{transform:translate(90px,-30px)}}
+@media (prefers-reduced-motion:reduce){.sw,.grow,.pop,.ring,.bob,.cl,.rn,.sun,.fly{animation:none}}
+.why{margin:12px 0 4px}
+.legend{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;color:var(--mut,#5b7562);margin:6px 0 12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
