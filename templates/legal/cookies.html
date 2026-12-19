@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Cookie Policy | Sproutly{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6 text-sm text-ink leading-relaxed">
+    <div class="border-b border-border pb-4">
+        <h1 class="font-serif text-3xl text-ink italic">Cookie Policy</h1>
+        <p class="text-[10px] uppercase tracking-[0.2em] text-muted mt-1">Sproutly — Last updated December 2026</p>
+    </div>
+
+    <section class="space-y-2">
+        <h2 class="font-semibold text-base text-ink">1. Essential Cookies (Always On)</h2>
+        <p class="text-xs sm:text-sm text-muted">Required for Sproutly to function securely. These include your Django login session (<code>sessionid</code>) and cross-site request forgery protection token (<code>csrftoken</code>). They cannot be disabled while signed in.</p>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="font-semibold text-base text-ink">2. Preference Storage (Optional)</h2>
+        <p class="text-xs sm:text-sm text-muted">Remembers interface preferences and your saved cookie consent selection (<code>sproutly_cookie_consent_v1</code>) in your browser's local storage so we don't keep asking every visit.</p>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="font-semibold text-base text-ink">3. Analytics (Optional / Opt-In)</h2>
+        <p class="text-xs sm:text-sm text-muted">Sproutly currently does not run third-party advertising trackers. If privacy-respecting usage analytics are enabled in the future, they will only activate with your explicit consent.</p>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="font-semibold text-base text-ink">4. Managing Your Choice</h2>
+        <p class="text-xs sm:text-sm text-muted">You can update your cookie preferences anytime using the <strong>Cookie settings</strong> link in the footer of the Sproutly app, or by clearing cookies/local storage in your browser settings.</p>
+    </section>
+</div>
+{% endblock %}

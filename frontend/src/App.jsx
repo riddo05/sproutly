@@ -24,6 +24,17 @@ function getViewFromLocation() {
 }
 
 /* Custom Sproutly seedling mark matching user's uploaded icon */
+const COOKIE_CONSENT_KEY = 'sproutly_cookie_consent_v1'
+
+function readCookieConsent() {
+  try {
+    const raw = window.localStorage.getItem(COOKIE_CONSENT_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
 function BrandLogo() {
   return (
     <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
@@ -282,6 +293,12 @@ export default function App() {
   const [user, setUser] = useState(null)
   const [view, setView] = useState(() => getViewFromLocation())
   const [authMode, setAuthMode] = useState('login')
+  const [cookieConsent, setCookieConsent] = useState(() => readCookieConsent())
+  const [showCookieModal, setShowCookieModal] = useState(false)
+  const [cookieDraft, setCookieDraft] = useState(() => ({
+    preferences: readCookieConsent()?.preferences ?? true,
+    analytics: readCookieConsent()?.analytics ?? false,
+  }))
   const [flash, setFlash] = useState(null)
 
   const [dashboard, setDashboard] = useState(null)
@@ -561,6 +578,31 @@ export default function App() {
     } catch (err) {
       showFlash(err.message, 'error')
     }
+  }
+
+  function saveCookieConsent(nextPrefs) {
+    const payload = {
+      essential: true,
+      preferences: Boolean(nextPrefs.preferences),
+      analytics: Boolean(nextPrefs.analytics),
+      savedAt: new Date().toISOString(),
+    }
+    try {
+      window.localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify(payload))
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+    setCookieConsent(payload)
+    setCookieDraft({ preferences: payload.preferences, analytics: payload.analytics })
+    setShowCookieModal(false)
+  }
+
+  function openCookieSettings() {
+    setCookieDraft({
+      preferences: cookieConsent?.preferences ?? true,
+      analytics: cookieConsent?.analytics ?? false,
+    })
+    setShowCookieModal(true)
   }
 
   async function handleNextDay() {
@@ -971,6 +1013,13 @@ export default function App() {
                       <span>GitHub</span>
                     </a>
                   </div>
+
+                  <p className="auth-legal-note">
+                    By continuing, you agree to our{' '}
+                    <a href="/terms/" target="_blank" rel="noopener noreferrer">Terms</a>
+                    {' '}and{' '}
+                    <a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+                  </p>
                 </section>
               </section>
             </div>
@@ -1892,7 +1941,15 @@ export default function App() {
           </div>
 
           <div className="footer-bottom">
-            <span>© {new Date().getFullYear()} Sproutly</span>
+            <div className="footer-legal-group">
+              <span>© {new Date().getFullYear()} Sproutly</span>
+              <a href="/privacy/" className="footer-legal-link" target="_blank" rel="noopener noreferrer">Privacy</a>
+              <a href="/terms/" className="footer-legal-link" target="_blank" rel="noopener noreferrer">Terms</a>
+              <a href="/cookies/" className="footer-legal-link" target="_blank" rel="noopener noreferrer">Cookies</a>
+              <button type="button" className="footer-legal-btn" onClick={openCookieSettings}>
+                Cookie settings
+              </button>
+            </div>
             <span>
               Made by{' '}
               <a
@@ -1916,6 +1973,113 @@ export default function App() {
           </div>
         </div>
       </footer>
+      )}
+
+      {!cookieConsent && !showCookieModal && (
+        <aside className="cookie-banner" role="dialog" aria-live="polite" aria-label="Cookie preferences">
+          <div className="cookie-banner-copy">
+            <strong>Cookies &amp; privacy</strong>
+            <p>
+              We use essential cookies to keep you signed in and protect your account. Optional preferences stay local.{' '}
+              <a href="/cookies/" target="_blank" rel="noopener noreferrer">Learn more</a>
+            </p>
+          </div>
+          <div className="cookie-banner-actions">
+            <button type="button" className="btn-secondary btn-sm" onClick={openCookieSettings}>
+              Customize
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => saveCookieConsent({ preferences: false, analytics: false })}
+            >
+              Essential only
+            </button>
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              onClick={() => saveCookieConsent({ preferences: true, analytics: true })}
+            >
+              Accept all
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {showCookieModal && (
+        <div
+          className="cookie-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cookie-modal-title"
+          onClick={() => setShowCookieModal(false)}
+        >
+          <div className="cookie-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="spread-row" style={{ marginBottom: '0.6rem' }}>
+              <h2 id="cookie-modal-title" className="section-heading" style={{ margin: 0 }}>Cookie settings</h2>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setShowCookieModal(false)}>
+                Close
+              </button>
+            </div>
+            <p className="record-meta" style={{ marginBottom: '1rem' }}>
+              Choose how Sproutly uses cookies and browser storage. Read our{' '}
+              <a href="/privacy/" target="_blank" rel="noopener noreferrer" className="inline-link">Privacy Policy</a>
+              {' '}and{' '}
+              <a href="/cookies/" target="_blank" rel="noopener noreferrer" className="inline-link">Cookie Policy</a>.
+            </p>
+
+            <div className="cookie-pref-list">
+              <div className="cookie-pref-row">
+                <div>
+                  <strong>Essential cookies</strong>
+                  <p className="record-meta">Login sessions and CSRF protection. Required for the app to work.</p>
+                </div>
+                <span className="status-badge info">Always on</span>
+              </div>
+
+              <label className="cookie-pref-row cookie-pref-toggle">
+                <div>
+                  <strong>Preferences</strong>
+                  <p className="record-meta">Remembers local UI settings and your saved consent choice.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={cookieDraft.preferences}
+                  onChange={(e) => setCookieDraft((p) => ({ ...p, preferences: e.target.checked }))}
+                />
+              </label>
+
+              <label className="cookie-pref-row cookie-pref-toggle">
+                <div>
+                  <strong>Analytics (opt-in)</strong>
+                  <p className="record-meta">Helps improve Sproutly. No ad trackers or data resale.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={cookieDraft.analytics}
+                  onChange={(e) => setCookieDraft((p) => ({ ...p, analytics: e.target.checked }))}
+                />
+              </label>
+            </div>
+
+            <div className="cookie-modal-actions">
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={() => saveCookieConsent({ preferences: false, analytics: false })}
+              >
+                Essential only
+              </button>
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => saveCookieConsent(cookieDraft)}
+              >
+                Save preferences
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
