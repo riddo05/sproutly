@@ -3,6 +3,8 @@ from django.urls import path, re_path
 from . import api
 
 urlpatterns = [
+    path('health/', api.api_health, name='api_health'),
+    path('starter/', api.api_starter, name='api_starter'),
     path('auth/me/', api.api_me, name='api_me'),
     path('auth/login/', api.api_login, name='api_login'),
     path('auth/register/', api.api_register, name='api_register'),

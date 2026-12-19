@@ -1,6 +1,9 @@
 import json
+import logging
 import os
 import urllib.request
+
+logger = logging.getLogger(__name__)
 
 # Placeholder prompt — replace with your custom Bleep prompt when ready.
 BLEEP_SYSTEM_PROMPT = (
@@ -47,10 +50,11 @@ def _rules_mode(topic, student_text):
         'score': score,
         'missed': missed,
         'mode': 'rules',
+        'provider': 'rules',
     }
 
 
-def _parse_json_reply(raw_text, mode='live'):
+def _parse_json_reply(raw_text, mode='live', provider='anthropic'):
     """Safely extract and validate the JSON object returned by the AI."""
     cleaned = raw_text.strip()
     if cleaned.startswith('```'):
@@ -74,6 +78,7 @@ def _parse_json_reply(raw_text, mode='live'):
         'score': score,
         'missed': missed,
         'mode': mode,
+        'provider': provider,
     }
 
 
@@ -106,7 +111,16 @@ def _ask_openai_compatible(url, model, api_key, user_message):
         body = json.loads(resp.read().decode('utf-8'))
 
     raw_text = body['choices'][0]['message']['content']
-    return _parse_json_reply(raw_text, mode='qwen')
+    lowered_url = url.lower()
+    if 'groq.com' in lowered_url:
+        provider = 'groq'
+    elif 'openrouter.ai' in lowered_url:
+        provider = 'openrouter'
+    elif '127.0.0.1' in lowered_url or 'localhost' in lowered_url:
+        provider = 'local'
+    else:
+        provider = 'custom'
+    return _parse_json_reply(raw_text, mode='live', provider=provider)
 
 
 def _ask_anthropic(api_key, user_message):
@@ -152,14 +166,14 @@ def ask_bleep(topic, student_text):
         api_key = os.getenv('BLEEP_API_KEY', '').strip()
         try:
             return _ask_openai_compatible(bleep_url, model, api_key, user_message)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning('Bleep OpenAI-compatible request failed (%s); falling back.', exc)
 
     anthropic_key = os.getenv('ANTHROPIC_API_KEY', '').strip()
     if anthropic_key:
         try:
             return _ask_anthropic(anthropic_key, user_message)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning('Bleep Anthropic request failed (%s); falling back to rules.', exc)
 
     return _rules_mode(topic, student_text)

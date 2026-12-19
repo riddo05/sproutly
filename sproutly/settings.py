@@ -1,4 +1,5 @@
 import os
+from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 from dotenv import load_dotenv
 import dj_database_url
@@ -7,11 +8,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-sproutly-dev-change-in-production')
-
 DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
 
-ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', '*').split(',') if h.strip()]
+_DEFAULT_DEV_SECRET = 'django-insecure-sproutly-dev-change-in-production'
+SECRET_KEY = os.getenv('SECRET_KEY', _DEFAULT_DEV_SECRET if DEBUG else '').strip()
+if not DEBUG and (not SECRET_KEY or SECRET_KEY == _DEFAULT_DEV_SECRET):
+    raise ImproperlyConfigured('Set a strong SECRET_KEY environment variable when DEBUG=False.')
+
+ALLOWED_HOSTS = [
+    h.strip() for h in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h.strip()
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -159,3 +169,39 @@ SOCIALACCOUNT_EMAIL_VERIFICATION = 'none'
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
+
+# HTTPS & cookie hardening (driven by USE_HTTPS env var)
+USE_HTTPS = os.getenv('USE_HTTPS', 'False').lower() in ('true', '1', 't')
+if USE_HTTPS:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    if not DEBUG:
+        SECURE_SSL_REDIRECT = True
+        SECURE_HSTS_SECONDS = 31536000
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+        SECURE_CONTENT_TYPE_NOSNIFF = True
+
+# Structured logging so AI fallbacks & API warnings show up clearly
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {
+            'format': '[{levelname}] {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'loggers': {
+        'garden': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

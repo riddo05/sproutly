@@ -553,6 +553,16 @@ export default function App() {
     }
   }
 
+  async function handleLoadStarter() {
+    try {
+      const res = await api.loadStarter()
+      await loadAllData()
+      showFlash(res.created ? 'Loaded starter subjects and topics!' : 'You already have subjects.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
   async function handleNextDay() {
     try {
       await api.nextDay()
@@ -1035,6 +1045,15 @@ export default function App() {
                           highlightNext={highlightNext}
                           onPlant={(id) => openInspectTopic(id)}
                         />
+
+                        {!dashboard?.garden?.next && (
+                          <div className="notice spread-row" role="status">
+                            <span>New here? Plant a starter set of subjects &amp; topics in one click.</span>
+                            <button type="button" className="btn-primary btn-sm" onClick={handleLoadStarter}>
+                              Load starter garden
+                            </button>
+                          </div>
+                        )}
 
                         {highlightNext && dashboard?.garden?.why && (
                           <div className="notice" role="status">

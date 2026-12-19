@@ -55,6 +55,7 @@ export const api = {
   dashboard: () => apiRequest('/dashboard/'),
   garden: () => apiRequest('/garden/'),
   nextDay: () => apiRequest('/garden/next-day/', { method: 'POST' }),
+  loadStarter: () => apiRequest('/starter/', { method: 'POST' }),
 
   subjects: () => apiRequest('/subjects/'),
   createSubject: (payload) => apiRequest('/subjects/', { method: 'POST', body: payload }),

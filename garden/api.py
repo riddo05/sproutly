@@ -4,6 +4,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from django.contrib.auth import authenticate, login, logout as auth_logout
+from django.core.cache import cache
+from django.db import connection
 from django.contrib.auth.models import User
 from django.db.models import F, Max, Q
 from django.http import HttpResponse, JsonResponse
@@ -165,6 +167,83 @@ def _form_errors(form):
     return errors
 
 
+
+def _rate_limited(key, limit, window_seconds):
+    """Simple cache-backed rate limiter returning True when the caller exceeds limit."""
+    count = cache.get(key)
+    if count is None:
+        cache.set(key, 1, timeout=window_seconds)
+        return False
+    if count >= limit:
+        return True
+    try:
+        cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, timeout=window_seconds)
+    return False
+
+
+def _client_ip(request):
+    forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if forwarded:
+        return forwarded.split(',')[0].strip()
+    return request.META.get('REMOTE_ADDR', 'unknown')
+
+
+@require_GET
+def api_health(request):
+    """Lightweight healthcheck verifying database connectivity."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+        return JsonResponse({'status': 'ok'})
+    except Exception:
+        return JsonResponse({'status': 'error'}, status=503)
+
+
+@require_POST
+def api_starter(request):
+    """Seed 3 starter subjects & topics once for an empty account."""
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    if Subject.objects.filter(user=request.user).exists():
+        return JsonResponse({'created': False, 'message': 'You already have subjects.'})
+
+    today = date.today()
+    starter_specs = [
+        (
+            'Biology',
+            today + timedelta(days=10),
+            [
+                ('Photosynthesis', 'sunlight, chlorophyll, glucose, oxygen'),
+                ('Cell Respiration', 'ATP, mitochondria, glucose, oxygen'),
+            ],
+        ),
+        (
+            'Computer Science',
+            today + timedelta(days=14),
+            [
+                ('Binary Search', 'sorted array, divide and conquer, O(log n), midpoint'),
+                ('Hash Tables', 'hash function, collision, bucket, O(1)'),
+            ],
+        ),
+        (
+            'Physics',
+            today + timedelta(days=18),
+            [
+                ("Newton's Second Law", 'force, mass, acceleration, F=ma'),
+            ],
+        ),
+    ]
+    for name, exam_date, topics in starter_specs:
+        subj = Subject.objects.create(user=request.user, name=name, exam_date=exam_date)
+        for tname, kw in topics:
+            Topic.objects.create(subject=subj, name=tname, keywords=kw)
+
+    return JsonResponse({'created': True, 'dashboard': _serialize_dashboard(request.user)}, status=201)
+
+
 # ---------------------------------------------------------------------------
 # Auth Endpoints
 # ---------------------------------------------------------------------------
@@ -182,6 +261,8 @@ def api_me(request):
 
 @require_POST
 def api_login(request):
+    if _rate_limited(f"rl:login:{_client_ip(request)}", limit=15, window_seconds=300):
+        return JsonResponse({'error': 'Too many login attempts. Please wait a few minutes.'}, status=429)
     data = _json_body(request)
     identifier = (data.get('username') or '').strip()
     password = data.get('password') or ''
@@ -205,6 +286,8 @@ def api_login(request):
 
 @require_POST
 def api_register(request):
+    if _rate_limited(f"rl:register:{_client_ip(request)}", limit=10, window_seconds=600):
+        return JsonResponse({'error': 'Too many signup attempts. Please wait a few minutes.'}, status=429)
     data = _json_body(request)
     payload = {
         'username': (data.get('username') or '').strip(),
@@ -419,6 +502,8 @@ def api_teach(request):
     unauth = _require_auth(request)
     if unauth:
         return unauth
+    if _rate_limited(f"rl:teach:{request.user.id}", limit=30, window_seconds=600):
+        return JsonResponse({'error': 'Rate limit reached for Teach Bleep. Please try again in a few minutes.'}, status=429)
 
     data = _json_body(request)
     topic_id = data.get('topic_id')
