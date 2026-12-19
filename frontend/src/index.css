@@ -4503,3 +4503,103 @@ html {
     opacity: 0;
   }
 }
+
+/* =====================================================================
+   v36 ROUNDED CURSOR TAP + PLAYFUL UI MICRO-INTERACTIONS
+   ===================================================================== */
+.tour-spotlight {
+  border: 2.5px solid #b6f263 !important;
+  box-shadow:
+    0 0 0 9999px rgba(15, 20, 16, 0.48),
+    0 0 0 5px rgba(182, 242, 99, 0.34),
+    0 12px 32px rgba(182, 242, 99, 0.22) !important;
+  transition:
+    top 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.4s ease !important;
+}
+
+.tour-cursor-wrap {
+  transition: transform 0.56s cubic-bezier(0.34, 1.32, 0.64, 1) !important;
+}
+
+@keyframes cursorTapBounce {
+  0% { transform: scale(1) rotate(0deg); }
+  28% { transform: scale(0.8) rotate(-8deg); }
+  58% { transform: scale(1.1) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.tour-cursor-tap {
+  transform-origin: 8px 6px;
+  animation: cursorTapBounce 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.tour-cursor-ripple {
+  top: 2px !important;
+  left: 3px !important;
+}
+
+.tour-popover {
+  border: 1.5px solid rgba(15, 20, 16, 0.14) !important;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.26) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.24, 0.64, 1) !important;
+}
+
+/* Fun, tactile hover polish across Sproutly cards & controls */
+.kpi-tile {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease !important;
+}
+
+.kpi-tile:hover {
+  transform: translateY(-3px) scale(1.012);
+  border-color: rgba(117, 179, 62, 0.55) !important;
+  box-shadow: 0 12px 26px rgba(9, 119, 57, 0.09);
+}
+
+.panel {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+.dashboard-aside .panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(15, 20, 16, 0.065);
+  border-color: rgba(15, 20, 16, 0.14);
+}
+
+.dashboard-quick-link span:last-child {
+  display: inline-block;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dashboard-quick-link:hover span:last-child {
+  transform: translateX(4px);
+}
+
+.day-dot {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease;
+}
+
+.day-dot:hover {
+  transform: scale(1.18) translateY(-1px);
+  box-shadow: 0 4px 10px rgba(9, 119, 57, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-cursor-tap,
+  .kpi-tile:hover,
+  .dashboard-aside .panel:hover,
+  .dashboard-quick-link:hover span:last-child,
+  .day-dot:hover {
+    animation: none !important;
+    transform: none !important;
+  }
+}

@@ -72,7 +72,7 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
   useEffect(() => {
     if (!activeStep) return
     let rafId = null
-    let timerId = null
+    const timers = []
 
     function measure() {
       const el = document.querySelector(activeStep.selector)
@@ -81,6 +81,11 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
         return
       }
       const r = el.getBoundingClientRect()
+      const cs = window.getComputedStyle(el)
+      const parsedRadius = parseFloat(cs.borderTopLeftRadius)
+      const radius = Number.isFinite(parsedRadius)
+        ? Math.min(999, parsedRadius + 6)
+        : 14
       setRect({
         top: r.top,
         left: r.left,
@@ -88,16 +93,18 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
         height: r.height,
         right: r.right,
         bottom: r.bottom,
+        radius,
       })
     }
 
     const target = document.querySelector(activeStep.selector)
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
-      timerId = window.setTimeout(() => {
-        measure()
-        setPulseKey((k) => k + 1)
-      }, 260)
+      // Measure immediately, mid-scroll, and after smooth scroll settles so spotlight hugs tightly
+      measure()
+      timers.push(window.setTimeout(() => { measure(); setPulseKey((k) => k + 1) }, 220))
+      timers.push(window.setTimeout(measure, 480))
+      timers.push(window.setTimeout(measure, 720))
     } else {
       measure()
     }
@@ -113,49 +120,63 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
       window.removeEventListener('resize', handleMove)
       window.removeEventListener('scroll', handleMove, true)
       if (rafId) window.cancelAnimationFrame(rafId)
-      if (timerId) window.clearTimeout(timerId)
+      timers.forEach((t) => window.clearTimeout(t))
     }
   }, [activeStep])
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
 
-  // Cursor rests near the bottom-center / inner corner of the highlighted element
+  // Place the rounded cursor cleanly at the bottom-right corner so button text stays 100% visible
   const cursorX = rect
-    ? Math.min(vw - 36, Math.max(20, rect.left + Math.min(rect.width * 0.55, 190)))
+    ? Math.min(vw - 44, Math.max(18, rect.right - 10))
     : vw / 2
   const cursorY = rect
-    ? Math.min(vh - 36, Math.max(20, rect.top + Math.min(rect.height * 0.55, 68)))
+    ? Math.min(vh - 44, Math.max(18, rect.bottom - 10))
     : vh / 2
 
-  // Popover positioned beside cursor, auto-clamped to viewport
-  const cardW = Math.min(310, vw - 24)
-  const cardH = 190
-  let popLeft = cursorX + 24
+  // Position floating popover safely beside or below/above the target without covering it
+  const cardW = Math.min(312, vw - 24)
+  const cardH = 178
+  let popLeft = cursorX + 26
+  let popTop = cursorY + 14
+
   if (popLeft + cardW > vw - 14) {
-    popLeft = Math.max(12, cursorX - cardW - 18)
+    // Flip to the left of the target if near the right edge
+    popLeft = rect
+      ? Math.max(12, rect.left - cardW - 22)
+      : Math.max(12, cursorX - cardW - 22)
   }
-  let popTop = cursorY + 18
   if (popTop + cardH > vh - 14) {
-    popTop = Math.max(12, cursorY - cardH - 12)
+    popTop = rect
+      ? Math.max(12, rect.top - cardH - 18)
+      : Math.max(12, cursorY - cardH - 18)
+  }
+  // If flipping left still sits over a wide target, dock neatly below or above centered
+  if (rect && popLeft < rect.right && popLeft + cardW > rect.left && popTop < rect.bottom && popTop + cardH > rect.top) {
+    popLeft = Math.min(vw - cardW - 14, Math.max(12, rect.left + rect.width / 2 - cardW / 2))
+    popTop = rect.bottom + 20 + cardH <= vh - 14
+      ? rect.bottom + 20
+      : Math.max(12, rect.top - cardH - 20)
   }
 
   return (
     <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="Interactive feature tour">
-      {/* Soft spotlight ring around active element */}
+      {/* Crisp spotlight ring hugging target's exact border-radius */}
       {rect && (
         <div
           className="tour-spotlight"
           style={{
-            top: `${Math.max(4, rect.top - 6)}px`,
-            left: `${Math.max(4, rect.left - 6)}px`,
-            width: `${Math.max(24, rect.width + 12)}px`,
-            height: `${Math.max(24, rect.height + 12)}px`,
+            top: `${Math.max(4, rect.top - 5)}px`,
+            left: `${Math.max(4, rect.left - 5)}px`,
+            width: `${Math.max(24, rect.width + 10)}px`,
+            height: `${Math.max(24, rect.height + 10)}px`,
+            borderRadius: `${rect.radius}px`,
           }}
         />
       )}
 
-      {/* Animated SVG Mouse Cursor + arrival click ripple */}
+      {/* Exact rounded chunky arrow cursor + playful click tap ripple */}
       <div
         className="tour-cursor-wrap"
         style={{
@@ -163,19 +184,21 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
         }}
         aria-hidden="true"
       >
-        <span key={pulseKey} className="tour-cursor-ripple" />
-        <svg className="tour-cursor-svg" width="28" height="28" viewBox="0 0 28 28" fill="none">
-          <path
-            d="M5 3L22.5 14.2L14.2 15.8L10.2 23.5L5 3Z"
-            fill="#0f1410"
-            stroke="#ffffff"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <span key={`r-${pulseKey}`} className="tour-cursor-ripple" />
+        <div key={`c-${pulseKey}`} className="tour-cursor-tap">
+          <svg className="tour-cursor-svg" width="32" height="32" viewBox="0 0 64 64" fill="none">
+            <path
+              d="M16 12C16 6.8 21.8 3.8 26.0 6.8L54.0 27.0C58.4 30.2 56.3 37.2 50.9 37.4L39.0 37.9C35.6 38.0 32.5 39.9 30.9 42.9L26.8 50.8C24.1 56.0 16.4 54.1 16.3 48.2L16 12Z"
+              fill="#0f1410"
+              stroke="#ffffff"
+              strokeWidth="4"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
       </div>
 
-      {/* Floating popup right beside the mouse cursor */}
+      {/* Floating popup near cursor */}
       <div
         className="tour-popover"
         style={{
@@ -192,7 +215,7 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
           </button>
         </div>
 
-        <div key={stepIndex} className="tutorial-step-content" style={{ marginBottom: '0.85rem' }}>
+        <div key={stepIndex} className="tutorial-step-content" style={{ marginBottom: '0.8rem' }}>
           <h2 className="tour-popover-title">{activeStep.title}</h2>
           <p className="tour-popover-body">{activeStep.body}</p>
         </div>
@@ -227,7 +250,6 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
     </div>
   )
 }
-
 
 const COOKIE_CONSENT_KEY = 'sproutly_cookie_consent_v1'
 
