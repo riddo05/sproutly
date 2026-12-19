@@ -3147,8 +3147,10 @@ fieldset.settings-group legend {
 
 @media (min-width: 900px) and (min-height: 620px) {
   .site-shell.is-auth {
-    height: 100dvh;
-    overflow: hidden;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
   }
 }
 
@@ -3333,8 +3335,10 @@ fieldset.settings-group legend {
 
 @media (min-width: 900px) and (min-height: 680px) {
   .site-shell.is-auth {
-    height: 100dvh;
-    overflow: hidden;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
   }
 }
 
@@ -3437,4 +3441,572 @@ fieldset.settings-group legend {
 
 .site-shell.is-auth .auth-seg-thumb {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.09), 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* --- Today Dashboard 2-Column Bento Layout (v23) --- */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.dashboard-main,
+.dashboard-aside {
+  min-width: 0;
+}
+
+.dashboard-queue-item {
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.dashboard-journal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dashboard-journal-list li {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(15, 20, 16, 0.07);
+  line-height: 1.45;
+}
+
+.dashboard-journal-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.dashboard-quick-nav {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.dashboard-quick-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.dashboard-quick-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 20, 16, 0.1);
+  background: #fafafa;
+  color: #172118;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.dashboard-quick-link:hover {
+  border-color: #75b33e;
+  background: #f4fbe8;
+  color: #097739;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 959px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .dashboard-quick-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- Auth OAuth buttons (Google & GitHub, v24) --- */
+.site-shell.is-auth .auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.9rem 0 0.75rem;
+  font-size: 0.78rem;
+  color: #6b726d;
+}
+
+.site-shell.is-auth .auth-divider::before,
+.site-shell.is-auth .auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.site-shell.is-auth .auth-oauth-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.site-shell.is-auth .auth-oauth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 42px;
+  padding: 0 0.85rem;
+  border-radius: 11px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+  color: #151916;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.site-shell.is-auth .auth-oauth-btn:hover {
+  background: #f6f6f6;
+  border-color: rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transform: translateY(-1px);
+}
+
+.site-shell.is-auth .auth-oauth-btn:active {
+  transform: translateY(0);
+}
+
+/* =====================================================================
+   v26 FLUID RESPONSIVE SYSTEM & FOOTER CREDIT LINKS
+   Proportional element-to-viewport scaling across phone, tablet, laptop
+   and wide desktop without altering auth-grid or pure /garden aesthetics.
+   ===================================================================== */
+
+/* Footer Instagram credit links */
+.footer-credit-link {
+  position: relative;
+  color: #e6eee7;
+  font-weight: 500;
+  text-decoration: none;
+  padding-bottom: 1px;
+  transition: color 180ms ease;
+}
+
+.footer-credit-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: #b6f263;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.footer-credit-link:hover,
+.footer-credit-link:focus-visible {
+  color: #b6f263;
+  outline: none;
+}
+
+.footer-credit-link:hover::after,
+.footer-credit-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Overflow safety & fluid media */
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+.site-shell {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+/* Fluid container proportional to viewport */
+.container,
+.site-header-inner,
+.footer-inner {
+  width: 100%;
+  max-width: min(1240px, 100%);
+  padding-inline: clamp(0.875rem, 3vw, 2.25rem);
+  box-sizing: border-box;
+}
+
+/* Fluid typography & rhythm */
+.page-title {
+  font-size: clamp(1.55rem, 1.15rem + 1.4vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.page-lead {
+  font-size: clamp(0.9rem, 0.84rem + 0.25vw, 1.02rem);
+  line-height: 1.5;
+  max-width: 62ch;
+}
+
+.section-heading {
+  font-size: clamp(1.02rem, 0.94rem + 0.35vw, 1.2rem);
+}
+
+.panel-title {
+  font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.08rem);
+}
+
+/* Fluid card padding & stack spacing */
+.panel {
+  padding: clamp(0.9rem, 0.7rem + 0.9vw, 1.35rem);
+  border-radius: clamp(12px, 10px + 0.4vw, 16px);
+  min-width: 0;
+}
+
+.stack-lg {
+  gap: clamp(1.05rem, 0.8rem + 1vw, 1.65rem);
+}
+
+.stack-md {
+  gap: clamp(0.85rem, 0.7rem + 0.6vw, 1.2rem);
+}
+
+/* Fluid KPI tiles */
+.kpi-strip {
+  gap: clamp(0.6rem, 0.45rem + 0.6vw, 1rem);
+}
+
+.kpi-tile {
+  padding: clamp(0.75rem, 0.6rem + 0.65vw, 1.1rem) clamp(0.85rem, 0.7rem + 0.7vw, 1.25rem);
+  min-width: 0;
+}
+
+.kpi-tile dt {
+  font-size: clamp(0.72rem, 0.68rem + 0.16vw, 0.82rem);
+}
+
+.kpi-tile dd {
+  font-size: clamp(1.2rem, 0.95rem + 1vw, 1.7rem);
+  line-height: 1.15;
+}
+
+/* Fluid Today dashboard grid */
+.dashboard-grid {
+  gap: clamp(0.9rem, 0.65rem + 1vw, 1.5rem);
+}
+
+@media (min-width: 1280px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+}
+
+/* Tablet & smaller laptop polish */
+@media (max-width: 1023px) {
+  .page-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .dashboard-quick-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Mobile ergonomic spacing & wrapping */
+@media (max-width: 719px) {
+  .page-main {
+    padding-block: clamp(1rem, 3.5vw, 1.5rem) clamp(1.75rem, 5vw, 2.5rem);
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-header .action-row {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .page-header .action-row > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .spread-row {
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .dashboard-queue-item {
+    align-items: flex-start;
+  }
+
+  .dashboard-queue-item > button {
+    min-height: 36px;
+    padding-inline: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  .dashboard-quick-link {
+    min-height: 42px;
+  }
+
+  .site-shell.is-auth .auth-oauth-btn {
+    min-height: 44px;
+  }
+}
+
+/* Ultra-narrow phones */
+@media (max-width: 399px) {
+  .kpi-strip {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .kpi-strip > :last-child {
+    grid-column: auto !important;
+  }
+
+  .dashboard-quick-links,
+  .site-shell.is-auth .auth-oauth-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* =====================================================================
+   v27 AUTH & VIEWPORT RESIZE CLIPPING FIX
+   Never clip the auth card; scale padding/controls fluidly with both
+   viewport width and height so Sign in / Create account + Google/GitHub
+   stay 100% visible at any window size.
+   ===================================================================== */
+.site-shell.is-auth {
+  min-height: 100dvh !important;
+  height: auto !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+.site-shell.is-auth .page-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  padding-block: clamp(0.85rem, 2.5vh, 2rem) !important;
+}
+
+.site-shell.is-auth .auth-page {
+  align-items: center;
+  gap: clamp(1.25rem, 3.5vw, 3.25rem);
+}
+
+.site-shell.is-auth .auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: clamp(1rem, 2vh, 1.45rem) clamp(1.1rem, 2.5vw, 1.65rem) !important;
+  box-sizing: border-box;
+}
+
+.site-shell.is-auth .auth-segmented {
+  margin-bottom: clamp(0.65rem, 1.5vh, 1rem) !important;
+}
+
+.site-shell.is-auth .auth-card-head {
+  margin-bottom: clamp(0.55rem, 1.2vh, 0.9rem) !important;
+}
+
+.site-shell.is-auth .auth-card-title {
+  font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.45rem) !important;
+}
+
+.site-shell.is-auth .form-stack {
+  gap: clamp(0.5rem, 1.1vh, 0.8rem) !important;
+}
+
+.site-shell.is-auth .form-control {
+  height: clamp(36px, 4.8vh, 42px) !important;
+  padding-block: 0 !important;
+  font-size: clamp(0.86rem, 0.82rem + 0.15vw, 0.92rem) !important;
+}
+
+.site-shell.is-auth .auth-submit {
+  height: clamp(38px, 5vh, 44px) !important;
+  margin-top: clamp(0.15rem, 0.5vh, 0.35rem) !important;
+}
+
+.site-shell.is-auth .auth-divider {
+  margin: clamp(0.5rem, 1.1vh, 0.8rem) 0 clamp(0.45rem, 0.9vh, 0.7rem) !important;
+}
+
+.site-shell.is-auth .auth-oauth-btn {
+  height: clamp(36px, 4.8vh, 42px) !important;
+  font-size: clamp(0.82rem, 0.78rem + 0.15vw, 0.88rem) !important;
+}
+
+.site-shell.is-auth .auth-display {
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem) !important;
+}
+
+.site-shell.is-auth .auth-mascot {
+  width: clamp(135px, 16vw, 210px) !important;
+  height: auto !important;
+}
+
+@media (max-width: 899px) {
+  .site-shell.is-auth .auth-card {
+    max-width: 100%;
+  }
+
+  .site-shell.is-auth .page-main {
+    justify-content: flex-start;
+  }
+}
+
+/* =====================================================================
+   v28 4-CIRCLE OVERLAPPING BLOB BUTTON FILL
+   Pure CSS @property animation matching the 4 staggered edge circles
+   creating concave diamond/star negative-space cutouts mid-hover.
+   Zero DOM mutation — safe with React 19 reconciliation.
+   ===================================================================== */
+
+@property --btn-r1 { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --btn-r2 { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --btn-r3 { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --btn-r4 { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+.btn-primary,
+.btn-secondary,
+.btn-accent,
+.btn-dark-ghost,
+.auth-oauth-btn {
+  --btn-r1: 0px;
+  --btn-r2: 0px;
+  --btn-r3: 0px;
+  --btn-r4: 0px;
+  --btn-blob-color: #0f1410;
+  --btn-base-bg: #ffffff;
+  --btn-hover-ink: #ffffff;
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--btn-base-bg) !important;
+  background-image:
+    radial-gradient(circle var(--btn-r1) at 14% 0%, var(--btn-blob-color) 98%, transparent 100%),
+    radial-gradient(circle var(--btn-r2) at 38% 100%, var(--btn-blob-color) 98%, transparent 100%),
+    radial-gradient(circle var(--btn-r3) at 65% 0%, var(--btn-blob-color) 98%, transparent 100%),
+    radial-gradient(circle var(--btn-r4) at 88% 100%, var(--btn-blob-color) 98%, transparent 100%) !important;
+  background-repeat: no-repeat !important;
+  transition:
+    --btn-r1 0.56s cubic-bezier(0.32, 0.72, 0, 1) 0s,
+    --btn-r2 0.56s cubic-bezier(0.32, 0.72, 0, 1) 0.045s,
+    --btn-r3 0.56s cubic-bezier(0.32, 0.72, 0, 1) 0.02s,
+    --btn-r4 0.56s cubic-bezier(0.32, 0.72, 0, 1) 0.06s,
+    color 0.34s ease,
+    border-color 0.34s ease,
+    box-shadow 0.28s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Disable older v7 ::before / ::after fills on these buttons to avoid double overlays */
+.btn-primary::before,
+.btn-primary::after,
+.btn-secondary::before,
+.btn-secondary::after,
+.btn-accent::before,
+.btn-accent::after,
+.btn-dark-ghost::before,
+.btn-dark-ghost::after,
+.auth-oauth-btn::before,
+.auth-oauth-btn::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Variant palettes */
+.btn-primary {
+  --btn-base-bg: #097739;
+  --btn-blob-color: #0f1410;
+  --btn-hover-ink: #ffffff;
+  color: #ffffff;
+  border-color: #097739;
+}
+
+.btn-secondary {
+  --btn-base-bg: #ffffff;
+  --btn-blob-color: #0f1410;
+  --btn-hover-ink: #ffffff;
+  color: #0f1410;
+  border: 1.5px solid #0f1410;
+}
+
+.btn-accent {
+  --btn-base-bg: #b6f263;
+  --btn-blob-color: #097739;
+  --btn-hover-ink: #ffffff;
+  color: #0f1410;
+  border-color: #9edb48;
+}
+
+.btn-dark-ghost {
+  --btn-base-bg: transparent;
+  --btn-blob-color: #b6f263;
+  --btn-hover-ink: #0f1410;
+  color: #eef5ef;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+.site-shell.is-auth .auth-oauth-btn,
+.auth-oauth-btn {
+  --btn-base-bg: #ffffff !important;
+  --btn-blob-color: #0f1410 !important;
+  --btn-hover-ink: #ffffff !important;
+  border: 1.5px solid rgba(15, 20, 16, 0.85) !important;
+  color: #0f1410 !important;
+}
+
+/* Hover / focus-visible flood */
+.btn-primary:hover:not(:disabled),
+.btn-primary:focus-visible:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-secondary:focus-visible:not(:disabled),
+.btn-accent:hover:not(:disabled),
+.btn-accent:focus-visible:not(:disabled),
+.btn-dark-ghost:hover:not(:disabled),
+.btn-dark-ghost:focus-visible:not(:disabled),
+.auth-oauth-btn:hover,
+.auth-oauth-btn:focus-visible,
+.site-shell.is-auth .auth-oauth-btn:hover,
+.site-shell.is-auth .auth-oauth-btn:focus-visible {
+  --btn-r1: 12em;
+  --btn-r2: 12em;
+  --btn-r3: 12em;
+  --btn-r4: 12em;
+  color: var(--btn-hover-ink) !important;
+  border-color: var(--btn-blob-color) !important;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-accent:active:not(:disabled),
+.btn-dark-ghost:active:not(:disabled),
+.auth-oauth-btn:active {
+  transform: scale(0.97) !important;
+}
+
+/* Accessibility: respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary,
+  .btn-secondary,
+  .btn-accent,
+  .btn-dark-ghost,
+  .auth-oauth-btn {
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+  }
 }

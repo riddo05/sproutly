@@ -1,5 +1,6 @@
 import csv
 import json
+from collections import defaultdict
 from datetime import date, timedelta
 
 from django.contrib.auth import authenticate, login, logout as auth_logout
@@ -26,7 +27,9 @@ from .services import (
     record_event,
     stage,
     today_plan,
+    today_stats,
     tonight_plan,
+    topic_events,
     topic_evidence,
     topic_readiness,
 )
@@ -45,6 +48,18 @@ def _require_auth(request):
     if not request.user.is_authenticated:
         return JsonResponse({'error': 'Authentication required.'}, status=401)
     return None
+
+
+def require_api_auth(view_fn):
+    """Guard API views with a clean 401 JSON response when unauthenticated."""
+    def wrapper(request, *args, **kwargs):
+        err = _require_auth(request)
+        if err:
+            return err
+        return view_fn(request, *args, **kwargs)
+    wrapper.__name__ = view_fn.__name__
+    wrapper.__doc__ = view_fn.__doc__
+    return wrapper
 
 
 def _serialize_user(user):
@@ -76,11 +91,14 @@ def _serialize_topics(user):
     topics = (
         Topic.objects.filter(subject__user=user)
         .select_related('subject')
+        .prefetch_related('events')
         .order_by('subject__name', 'name')
     )
     items = []
     for t in topics:
-        f = freshness(t)
+        events = topic_events(t)
+        f = freshness(t, events)
+        st = stage(t, events, f)
         items.append({
             'id': t.id,
             'subject_id': t.subject_id,
@@ -90,8 +108,8 @@ def _serialize_topics(user):
             'strength': round(t.strength, 2),
             'freshness': round(f, 3),
             'fresh': round(f, 3),
-            'stage': stage(t),
-            'evidence': topic_evidence(t),
+            'stage': st,
+            'evidence': topic_evidence(t, events, st, f),
             'last_reviewed': t.last_reviewed.isoformat(),
         })
     return items
@@ -119,54 +137,18 @@ def _serialize_tasks(user):
 
 
 def _serialize_dashboard(user):
-    today = timezone.localdate()
     plan = today_plan(user)
-    items = []
-
-    # Rebuild structured Today items with view/target metadata for the React router
-    late_tasks = Task.objects.filter(
-        user=user, done=False, due_date__lt=today
-    ).select_related('subject')
-    for task in late_tasks:
-        days_late = (today - task.due_date).days
-        subj_prefix = f"{task.subject.name}: " if task.subject else ''
-        items.append({
-            'score': 1.5 + 0.1 * days_late,
-            'title': task.title,
-            'reason': f"{subj_prefix}Overdue by {days_late} day(s)",
-            'action_view': 'work',
-            'topic_id': None,
-        })
-
-    for topic in Topic.objects.filter(subject__user=user).select_related('subject'):
-        f = freshness(topic)
-        if f < 0.5:
-            pct = round(f * 100)
-            items.append({
-                'score': 1 - f,
-                'title': topic.name,
-                'reason': f"{topic.subject.name}: {pct}% fresh",
-                'action_view': 'teach',
-                'topic_id': topic.id,
-            })
-
-    for subject in Subject.objects.filter(user=user, exam_date__isnull=False).prefetch_related('topics'):
-        days_left = (subject.exam_date - today).days
-        if 0 <= days_left <= 7:
-            first_topic = subject.topics.first()
-            when_text = 'today' if days_left == 0 else f'in {days_left} day(s)'
-            items.append({
-                'score': 1.2 + (7 - days_left) * 0.05,
-                'title': f"{subject.name} Exam Prep",
-                'reason': f"Exam {when_text}",
-                'action_view': 'teach' if first_topic else 'subjects',
-                'topic_id': first_topic.id if first_topic else None,
-            })
-
-    items.sort(key=lambda item: item['score'], reverse=True)
-
     return {
-        'today_items': items[:3],
+        'today_items': [
+            {
+                'score': item['score'],
+                'title': item['title'],
+                'reason': item['reason'],
+                'action_view': item['action_view'],
+                'topic_id': item['topic_id'],
+            }
+            for item in plan['items']
+        ],
         'week_minutes': plan['week_minutes'],
         'tasks_done': plan['tasks_done'],
         'tasks_total': plan['tasks_total'],
@@ -308,31 +290,23 @@ def api_subjects(request):
             'topics': [],
         }, status=201)
 
-    subjects = Subject.objects.filter(user=request.user).prefetch_related('topics')
-    result = []
-    for s in subjects:
-        topics = []
-        for t in s.topics.all():
-            f = freshness(t)
-            topics.append({
-                'id': t.id,
-                'subject_id': s.id,
-                'name': t.name,
-                'keywords': t.keywords,
-                'strength': round(t.strength, 2),
-                'freshness': round(f, 3),
-                'fresh': round(f, 3),
-                'stage': stage(t),
-            'evidence': topic_evidence(t),
-                'last_reviewed': t.last_reviewed.isoformat(),
-            })
-        result.append({
+    # Serialize every topic once (3 queries total) and group them under their subject.
+    flat_topics = _serialize_topics(request.user)
+    by_subject = defaultdict(list)
+    for item in flat_topics:
+        by_subject[item['subject_id']].append(
+            {k: v for k, v in item.items() if k != 'subject_name'}
+        )
+    result = [
+        {
             'id': s.id,
             'name': s.name,
             'exam_date': s.exam_date.isoformat() if s.exam_date else None,
-            'topics': topics,
-        })
-    return JsonResponse({'subjects': result, 'topics': _serialize_topics(request.user)})
+            'topics': by_subject.get(s.id, []),
+        }
+        for s in Subject.objects.filter(user=request.user)
+    ]
+    return JsonResponse({'subjects': result, 'topics': flat_topics})
 
 
 @require_POST
@@ -489,7 +463,7 @@ def api_progress(request):
     if unauth:
         return unauth
 
-    topics = Topic.objects.filter(subject__user=request.user).select_related('subject')
+    topics = Topic.objects.filter(subject__user=request.user).select_related('subject').prefetch_related('events')
     freshness_values = []
     weak_plants = []
 
@@ -628,7 +602,7 @@ def api_readiness(request):
     exams_qs = (
         Exam.objects.filter(user=request.user)
         .select_related('subject')
-        .prefetch_related('topics')
+        .prefetch_related('topics__events')
         .order_by('date', 'name')
     )
     exams = []

@@ -431,13 +431,19 @@ export default function App() {
     setSubjectsData(subj)
     setTasks(tsk.tasks || [])
     setProgressData(prog)
-    if (subj.topics?.length && !selectedTopicId) {
-      setSelectedTopicId(String(subj.topics[0].id))
+    // Functional updates keep this callback's identity stable. Reading
+    // selectedTopicId / topicForm.subject_id from the closure made it change
+    // whenever the user picked a topic, which re-fired the load effect below
+    // and refetched everything (twice on first load).
+    if (subj.topics?.length) {
+      setSelectedTopicId((current) => current || String(subj.topics[0].id))
     }
-    if (subj.subjects?.length && !topicForm.subject_id) {
-      setTopicForm((prev) => ({ ...prev, subject_id: String(subj.subjects[0].id) }))
+    if (subj.subjects?.length) {
+      setTopicForm((prev) =>
+        prev.subject_id ? prev : { ...prev, subject_id: String(subj.subjects[0].id) },
+      )
     }
-  }, [selectedTopicId, topicForm.subject_id])
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -925,6 +931,36 @@ export default function App() {
                       {authBusy ? 'Please wait…' : authMode === 'login' ? 'Sign in' : 'Create account'}
                     </button>
                   </form>
+
+                  <div className="auth-divider" aria-hidden="true">
+                    <span>or continue with</span>
+                  </div>
+
+                  <div className="auth-oauth-row">
+                    <a
+                      href="/accounts/google/login/?process=login"
+                      className="auth-oauth-btn"
+                      aria-label="Continue with Google"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.22 1.16-3.25 0-6.01-2.19-7-5.15H.99v3.14C3 21.14 7.17 24 12 24Z" />
+                        <path fill="#FBBC05" d="M5 14c-.25-.73-.39-1.51-.39-2.3s.14-1.57.39-2.3V6.26H.99C.36 7.52 0 8.95 0 10.5s.36 2.98.99 4.24L5 14Z" />
+                        <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.17 0 3 2.86.99 6.26L5 9.4c.99-2.96 3.75-4.65 7-4.65Z" />
+                      </svg>
+                      <span>Google</span>
+                    </a>
+                    <a
+                      href="/accounts/github/login/?process=login"
+                      className="auth-oauth-btn"
+                      aria-label="Continue with GitHub"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                      </svg>
+                      <span>GitHub</span>
+                    </a>
+                  </div>
                 </section>
               </section>
             </div>
@@ -968,137 +1004,161 @@ export default function App() {
                     </div>
                   </dl>
 
-                  <section className="panel stack-sm" aria-labelledby="priorities-heading">
-                    <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
-                      <h2 id="priorities-heading" className="section-heading">Priority queue</h2>
-                      <div className="action-row">
-                        <span className="status-badge info">
-                          {dashboard?.today_items?.length ?? 0} queued
-                        </span>
-                        <a href="/progress" className="inline-link" style={{ fontSize: '0.82rem' }} onClick={(e) => handleNavClick(e, 'progress')}>
-                          Progress
-                        </a>
-                      </div>
-                    </div>
-
-                    {dashboard?.today_items?.length ? (
-                      <ul className="record-list">
-                        {dashboard.today_items.map((item, idx) => (
-                          <li key={idx} className="spread-row">
-                            <div>
-                              <p className="record-title">{item.title}</p>
-                              <p className="record-meta">{item.reason}</p>
-                            </div>
+                  <div className="dashboard-grid">
+                    <div className="dashboard-main stack-md">
+                      <section className="garden-section stack-sm" aria-labelledby="home-garden-heading">
+                        <div className="spread-row">
+                          <h2 id="home-garden-heading" className="section-heading">Study garden</h2>
+                          <div className="action-row">
                             <button
                               type="button"
-                              className="btn-primary btn-sm"
-                              onClick={() =>
-                                item.topic_id
-                                  ? openTeachForTopic(item.topic_id)
-                                  : navigate(item.action_view || 'work')
-                              }
+                              className="btn-secondary btn-sm"
+                              onClick={() => setHighlightNext(true)}
                             >
-                              {item.topic_id ? 'Teach' : 'Open'}
+                              <DropletIcon />
+                              <span>Study next</span>
                             </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="record-meta">
-                        Nothing urgent today. Your plants are healthy and all tasks are caught up.
-                      </p>
-                    )}
-                  </section>
-
-                  <section className="garden-section stack-sm" aria-labelledby="home-garden-heading">
-                    <div className="spread-row">
-                      <h2 id="home-garden-heading" className="section-heading">Study garden</h2>
-                      <div className="action-row">
-                        <button
-                          type="button"
-                          className="btn-secondary btn-sm"
-                          onClick={() => setHighlightNext(true)}
-                        >
-                          <DropletIcon />
-                          <span>Study next</span>
-                        </button>
-                        <a
-                          href="/garden"
-                          className="btn-secondary btn-sm"
-                          onClick={(e) => handleNavClick(e, 'garden')}
-                        >
-                          Expand
-                        </a>
-                      </div>
-                    </div>
-
-                    <GardenScene
-                      data={dashboard?.garden}
-                      popId={popId}
-                      stageTransition={stageTransition}
-                      highlightNext={highlightNext}
-                      onPlant={(id) => openInspectTopic(id)}
-                    />
-
-                    {inspectedTopic && (
-                      <div className="panel stack-sm" role="region" aria-label="Plant inspect">
-                        <div className="panel-head">
-                          <div>
-                            <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
-                            <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
-                          </div>
-                          <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
-                        </div>
-                        <p className="record-meta">{inspectedTopic.evidence}</p>
-                        <div className="action-row">
-                          <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
-                            Teach Bleep
-                          </button>
-                          <button type="button" className="btn-secondary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openFocusForTopic(id) }}>
-                            Focus
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {dashboard?.garden?.days_tended && (
-                      <div className="days-tended-row" aria-label="Days tended this week">
-                        <span className="record-meta">Days tended this week</span>
-                        <div className="days-tended-dots">
-                          {dashboard.garden.days_tended.map((d) => (
-                            <span
-                              key={d.date}
-                              className={`day-dot ${d.tended ? 'tended' : ''}`}
-                              title={`${d.date}: ${d.tended ? 'Tended' : 'Not tended'}`}
+                            <a
+                              href="/garden"
+                              className="btn-secondary btn-sm"
+                              onClick={(e) => handleNavClick(e, 'garden')}
                             >
-                              {d.label}
-                            </span>
-                          ))}
+                              Expand
+                            </a>
+                          </div>
                         </div>
-                      </div>
-                    )}
 
-                    <div className="panel stack-sm" aria-label="Garden journal">
-                      <h3 className="panel-title">Garden journal</h3>
-                      {dashboard?.garden?.journal?.length ? (
-                        <ul className="stack-xs">
-                          {dashboard.garden.journal.map((entry, idx) => (
-                            <li key={`${entry.kind}-${idx}`} className="record-meta">
-                              <strong>{entry.title}</strong> ({entry.date}): {entry.detail}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="record-meta">No milestones yet — tend your plants to record your first entry.</p>
-                      )}
+                        <GardenScene
+                          data={dashboard?.garden}
+                          popId={popId}
+                          stageTransition={stageTransition}
+                          highlightNext={highlightNext}
+                          onPlant={(id) => openInspectTopic(id)}
+                        />
+
+                        {highlightNext && dashboard?.garden?.why && (
+                          <div className="notice" role="status">
+                            <span>{dashboard.garden.why}</span>
+                          </div>
+                        )}
+
+                        {inspectedTopic && (
+                          <div className="panel stack-sm" role="region" aria-label="Plant inspect">
+                            <div className="panel-head">
+                              <div>
+                                <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
+                                <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
+                              </div>
+                              <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
+                            </div>
+                            <p className="record-meta">{inspectedTopic.evidence}</p>
+                            <div className="action-row">
+                              <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
+                                Teach Bleep
+                              </button>
+                              <button type="button" className="btn-secondary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openFocusForTopic(id) }}>
+                                Focus
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {dashboard?.garden?.days_tended && (
+                          <div className="days-tended-row" aria-label="Days tended this week">
+                            <span className="record-meta">Days tended this week</span>
+                            <div className="days-tended-dots">
+                              {dashboard.garden.days_tended.map((d) => (
+                                <span
+                                  key={d.date}
+                                  className={`day-dot ${d.tended ? 'tended' : ''}`}
+                                  title={`${d.date}: ${d.tended ? 'Tended' : 'Not tended'}`}
+                                >
+                                  {d.label}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </section>
                     </div>
 
-                    {highlightNext && dashboard?.garden?.why && (
-                      <div className="notice" role="status">
-                        <span>{dashboard.garden.why}</span>
-                      </div>
-                    )}
-                  </section>
+                    <aside className="dashboard-aside stack-md" aria-label="Study plan and activity">
+                      <section className="panel stack-sm" aria-labelledby="priorities-heading">
+                        <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                          <h2 id="priorities-heading" className="section-heading">Priority queue</h2>
+                          <span className="status-badge info">
+                            {dashboard?.today_items?.length ?? 0} queued
+                          </span>
+                        </div>
+
+                        {dashboard?.today_items?.length ? (
+                          <ul className="record-list">
+                            {dashboard.today_items.map((item, idx) => (
+                              <li key={idx} className="spread-row dashboard-queue-item">
+                                <div>
+                                  <p className="record-title">{item.title}</p>
+                                  <p className="record-meta">{item.reason}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="btn-primary btn-sm"
+                                  onClick={() =>
+                                    item.topic_id
+                                      ? openTeachForTopic(item.topic_id)
+                                      : navigate(item.action_view || 'work')
+                                  }
+                                >
+                                  {item.topic_id ? 'Teach' : 'Open'}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="record-meta">
+                            Nothing urgent today. Your plants are healthy and all tasks are caught up.
+                          </p>
+                        )}
+                      </section>
+
+                      <section className="panel stack-sm" aria-label="Garden journal">
+                        <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                          <h3 className="panel-title">Garden journal</h3>
+                          <a href="/progress" className="inline-link" style={{ fontSize: '0.82rem' }} onClick={(e) => handleNavClick(e, 'progress')}>
+                            Progress
+                          </a>
+                        </div>
+                        {dashboard?.garden?.journal?.length ? (
+                          <ul className="dashboard-journal-list">
+                            {dashboard.garden.journal.map((entry, idx) => (
+                              <li key={`${entry.kind}-${idx}`} className="record-meta">
+                                <strong>{entry.title}</strong> ({entry.date}): {entry.detail}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="record-meta">No milestones yet — tend your plants to record your first entry.</p>
+                        )}
+                      </section>
+
+                      <nav className="panel dashboard-quick-nav" aria-label="Quick access">
+                        <h3 className="panel-title">Quick access</h3>
+                        <div className="dashboard-quick-links">
+                          <a href="/work" className="dashboard-quick-link" onClick={(e) => handleNavClick(e, 'work')}>
+                            <span>My work</span>
+                            <span aria-hidden="true">→</span>
+                          </a>
+                          <a href="/progress" className="dashboard-quick-link" onClick={(e) => handleNavClick(e, 'progress')}>
+                            <span>Progress</span>
+                            <span aria-hidden="true">→</span>
+                          </a>
+                          <a href="/subjects" className="dashboard-quick-link" onClick={(e) => handleNavClick(e, 'subjects')}>
+                            <span>Subjects</span>
+                            <span aria-hidden="true">→</span>
+                          </a>
+                        </div>
+                      </nav>
+                    </aside>
+                  </div>
                 </div>
               )}
 
@@ -1814,7 +1874,26 @@ export default function App() {
 
           <div className="footer-bottom">
             <span>© {new Date().getFullYear()} Sproutly</span>
-            <span>Made by Riddo and Shoroz</span>
+            <span>
+              Made by{' '}
+              <a
+                href="https://www.instagram.com/riddo.nt/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-credit-link"
+              >
+                Riddo
+              </a>
+              {' '}and{' '}
+              <a
+                href="https://www.instagram.com/aidnth14/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-credit-link"
+              >
+                Shoroz
+              </a>
+            </span>
           </div>
         </div>
       </footer>

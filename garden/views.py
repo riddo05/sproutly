@@ -121,7 +121,7 @@ def focus_view(request, topic_id=None):
 @login_required
 def progress_view(request):
     """Show plain-number study progress and plants under 50% freshness."""
-    topics = Topic.objects.filter(subject__user=request.user).select_related('subject')
+    topics = Topic.objects.filter(subject__user=request.user).select_related('subject').prefetch_related('events')
     freshness_values = []
     weak_plants = []
 

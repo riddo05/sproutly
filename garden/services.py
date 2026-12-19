@@ -1,7 +1,7 @@
 import math
 from datetime import timedelta
 
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 
@@ -41,31 +41,46 @@ def record_event(user, kind, topic=None, task=None, minutes=0, score=None):
     return event
 
 
-def freshness(topic):
+def topic_events(topic):
+    """Return the topic's events, oldest first.
+
+    Free when the caller loaded them with ``prefetch_related('events')``, one
+    query otherwise. The sort happens in Python on purpose: calling
+    ``.order_by()`` / ``.filter()`` on the related manager bypasses the prefetch
+    cache and runs a fresh query per topic, which is what made the dashboard
+    cost 200+ queries.
+    """
+    return sorted(topic.events.all(), key=lambda ev: (ev.created_at, ev.pk))
+
+
+def freshness(topic, events=None):
     """Forgetting curve: exp(-days_since_last_event / strength). No events -> 0."""
-    latest = topic.events.order_by('-created_at').first()
-    if latest is None:
+    if events is None:
+        events = topic_events(topic)
+    if not events:
         return 0.0
-    days = max(0.0, (timezone.now() - latest.created_at).total_seconds() / 86400)
+    days = max(0.0, (timezone.now() - events[-1].created_at).total_seconds() / 86400)
     return math.exp(-days / topic.strength)
 
 
-def last_check_score(topic):
+def last_check_score(topic, events=None):
     """Return the score of the most recent 'check' event for this topic, else None."""
-    latest_check = (
-        topic.events.filter(kind='check', score__isnull=False)
-        .order_by('-created_at')
-        .first()
-    )
-    return latest_check.score if latest_check else None
+    if events is None:
+        events = topic_events(topic)
+    for ev in reversed(events):
+        if ev.kind == 'check' and ev.score is not None:
+            return ev.score
+    return None
 
 
-def topic_readiness(topic):
+def topic_readiness(topic, events=None):
     """Readiness (0..1): 0 if never checked, else (last_check_score / 100) * freshness."""
-    score = last_check_score(topic)
+    if events is None:
+        events = topic_events(topic)
+    score = last_check_score(topic, events)
     if score is None:
         return 0.0
-    return (score / 100.0) * freshness(topic)
+    return (score / 100.0) * freshness(topic, events)
 
 
 def exam_readiness(exam):
@@ -76,14 +91,15 @@ def exam_readiness(exam):
     return sum(topic_readiness(t) for t in topics) / len(topics)
 
 
-def stage(topic):
+def stage(topic, events=None, f=None):
     """Compute garden stage strictly from StudyEvent data (no stored game state).
 
     seed (no events) -> sprout (has focus event) -> leafy (check >= 50)
     -> bloom (latest check >= 80 and freshness > 0.6)
     -> fruit (two checks >= 70 on different days, at least 3 days apart).
     """
-    events = list(topic.events.order_by('created_at'))
+    if events is None:
+        events = topic_events(topic)
     if not events:
         return 'seed'
 
@@ -100,7 +116,8 @@ def stage(topic):
 
     checks = [ev for ev in events if ev.kind == 'check' and ev.score is not None]
     latest_check = checks[-1] if checks else None
-    f = freshness(topic)
+    if f is None:
+        f = freshness(topic, events)
 
     if latest_check and latest_check.score >= 80 and f > 0.6:
         return 'bloom'
@@ -123,13 +140,16 @@ def _days_ago_label(dt):
     return f'{days} days ago'
 
 
-def topic_evidence(topic):
+def topic_evidence(topic, events=None, st=None, f=None):
     """Build a one-sentence evidence string from real StudyEvent numbers."""
-    st = stage(topic)
-    events = list(topic.events.order_by('created_at'))
+    if events is None:
+        events = topic_events(topic)
+    if f is None:
+        f = freshness(topic, events)
+    if st is None:
+        st = stage(topic, events, f)
     checks = [ev for ev in events if ev.kind == 'check' and ev.score is not None]
     latest_check = checks[-1] if checks else None
-    f = freshness(topic)
     pct = round(f * 100)
 
     if st == 'seed':
@@ -173,30 +193,49 @@ def get_stage(fresh):
     return 'dead'
 
 
-def priority(topic):
-    """Study Next score for a topic. Plain maths, not AI."""
+def _overdue_by_subject(user, today):
+    """{subject_id: overdue task count} in one grouped query."""
+    rows = (
+        Task.objects.filter(user=user, done=False, due_date__lt=today, subject__isnull=False)
+        .values('subject_id')
+        .annotate(n=Count('id'))
+        .order_by()
+    )
+    return {row['subject_id']: row['n'] for row in rows}
+
+
+def priority(topic, f=None, overdue=None, events=None):
+    """Study Next score for a topic. Plain maths, not AI.
+
+    Pass ``f`` / ``overdue`` when the caller already has them (garden_state does)
+    to avoid a freshness lookup and a Task COUNT query per topic.
+    """
     today = timezone.localdate()
-    f = freshness(topic)
-    overdue = Task.objects.filter(
-        user=topic.subject.user,
-        subject=topic.subject,
-        done=False,
-        due_date__lt=today,
-    ).count()
-    exam_soon = bool(topic.subject.exam_date) and 0 <= (topic.subject.exam_date - today).days <= 7
+    subject = topic.subject
+    if f is None:
+        f = freshness(topic, events)
+    if overdue is None:
+        overdue = Task.objects.filter(
+            user_id=subject.user_id,
+            subject=subject,
+            done=False,
+            due_date__lt=today,
+        ).count()
+    exam_soon = bool(subject.exam_date) and 0 <= (subject.exam_date - today).days <= 7
     return (1 - f) + 0.15 * overdue + (0.3 if exam_soon else 0)
 
 
-def _garden_journal(user, today):
+def _garden_journal(user, today, topics=None):
     """Build real milestone entries from StudyEvent and Task history (no stored game state)."""
     entries = []
-    topics = Topic.objects.filter(subject__user=user).select_related('subject').prefetch_related('events')
+    if topics is None:
+        topics = Topic.objects.filter(subject__user=user).select_related('subject').prefetch_related('events')
 
     first_fruit = None
     comebacks = []
 
     for t in topics:
-        events = list(t.events.order_by('created_at'))
+        events = topic_events(t)
         if not events:
             continue
 
@@ -227,7 +266,7 @@ def _garden_journal(user, today):
                 gap_days = (ev.created_at - prev_ev.created_at).total_seconds() / 86400
                 prior_fresh = math.exp(-gap_days / max(0.5, t.strength))
                 if prior_fresh < 0.30 and (ev.kind == 'focus' or (ev.kind == 'check' and (ev.score or 0) >= 70)):
-                    now_f = freshness(t)
+                    now_f = freshness(t, events)
                     if now_f > 0.70 or (ev.kind == 'check' and (ev.score or 0) >= 70):
                         comebacks.append({
                             'ts': ev.created_at,
@@ -259,25 +298,29 @@ def _garden_journal(user, today):
 
 
 def garden_state(user):
-    """Return the student's garden state calculated from real subjects, topics, and tasks."""
+    """Return the student's garden state calculated from real subjects, topics, and tasks.
+
+    Query budget is constant in the number of topics: subjects, topics, events,
+    one grouped overdue count, the weekly strip and the journal checks.
+    """
     today = timezone.localdate()
     subjects, total, count, best = [], 0, 0, None
 
-    for s in Subject.objects.filter(user=user).prefetch_related('topics__events'):
-        overdue_count = Task.objects.filter(
-            user=user,
-            subject=s,
-            done=False,
-            due_date__lt=today,
-        ).count()
+    subject_rows = list(Subject.objects.filter(user=user).prefetch_related('topics__events'))
+    overdue_map = _overdue_by_subject(user, today)
+    all_topics = [t for s in subject_rows for t in s.topics.all()]
+
+    for s in subject_rows:
+        overdue_count = overdue_map.get(s.id, 0)
         days_to_exam = (s.exam_date - today).days if s.exam_date else None
         exam_soon = days_to_exam is not None and 0 <= days_to_exam <= 7
         topics = []
 
         for t in s.topics.all()[:5]:  # up to 5 plants fit per soil bed
-            f = freshness(t)
-            st = stage(t)
-            ev_text = topic_evidence(t)
+            events = topic_events(t)
+            f = freshness(t, events)
+            st = stage(t, events, f)
+            ev_text = topic_evidence(t, events, st, f)
             total += f
             count += 1
             item = {
@@ -290,7 +333,7 @@ def garden_state(user):
                 'strength': round(t.strength, 2),
             }
             topics.append(item)
-            p = priority(t)
+            p = priority(t, f=f, overdue=overdue_count)
             if best is None or p > best[0]:
                 best = (p, item, s.name, overdue_count, exam_soon, days_to_exam)
 
@@ -334,7 +377,7 @@ def garden_state(user):
         'next': nxt,
         'why': why,
         'days_tended': days_tended,
-        'journal': _garden_journal(user, today),
+        'journal': _garden_journal(user, today, topics=all_topics),
     }
 
 
@@ -355,18 +398,23 @@ def today_plan(user):
             'title': task.title,
             'reason': f"{subj_prefix}Overdue by {days_late} day(s)",
             'start_url': reverse('garden:my_work'),
+            'action_view': 'work',
+            'topic_id': None,
         })
 
     # 2. Topics under 50% freshness
-    for topic in Topic.objects.filter(subject__user=user).select_related('subject'):
+    overdue_map = _overdue_by_subject(user, today)
+    for topic in Topic.objects.filter(subject__user=user).select_related('subject').prefetch_related('events'):
         f = freshness(topic)
         if f < 0.5:
             pct = round(f * 100)
             items.append({
-                'score': priority(topic),
+                'score': priority(topic, f=f, overdue=overdue_map.get(topic.subject_id, 0)),
                 'title': topic.name,
                 'reason': f"{topic.subject.name}: {pct}% fresh",
                 'start_url': reverse('garden:teach', kwargs={'topic_id': topic.pk}),
+                'action_view': 'teach',
+                'topic_id': topic.id,
             })
 
     # 3. Subjects with an exam within 7 days
@@ -385,25 +433,32 @@ def today_plan(user):
                 'title': f"{subject.name} Exam Prep",
                 'reason': f"Exam {when_text}",
                 'start_url': start_url,
+                'action_view': 'teach' if first_topic else 'subjects',
+                'topic_id': first_topic.id if first_topic else None,
             })
 
     items.sort(key=lambda item: item['score'], reverse=True)
 
+    return {'items': items[:3], **today_stats(user)}
+
+
+def today_stats(user):
+    """Weekly minutes and task totals (2 queries). Shared by the template and API dashboards."""
+    today = timezone.localdate()
     week_start = today - timedelta(days=6)
     week_minutes = (
         StudyEvent.objects.filter(user=user, created_at__date__gte=week_start)
         .aggregate(total=Sum('minutes'))['total']
         or 0
     )
-    tasks_qs = Task.objects.filter(user=user)
-    tasks_done = tasks_qs.filter(done=True).count()
-    tasks_total = tasks_qs.count()
-
+    counts = Task.objects.filter(user=user).aggregate(
+        total=Count('id'),
+        done=Count('id', filter=Q(done=True)),
+    )
     return {
-        'items': items[:3],
         'week_minutes': week_minutes,
-        'tasks_done': tasks_done,
-        'tasks_total': tasks_total,
+        'tasks_done': counts['done'],
+        'tasks_total': counts['total'],
     }
 
 
@@ -440,7 +495,7 @@ def tonight_plan(user, minutes=60):
     upcoming_exams = (
         Exam.objects.filter(user=user, date__gte=today)
         .select_related('subject')
-        .prefetch_related('topics')
+        .prefetch_related('topics__events')
         .order_by('date', 'id')
     )
     for exam in upcoming_exams:
@@ -449,8 +504,9 @@ def tonight_plan(user, minutes=60):
         for topic in exam.topics.all():
             if topic.id in seen_topic_ids:
                 continue
-            score = last_check_score(topic)
-            readiness = topic_readiness(topic)
+            events = topic_events(topic)
+            score = last_check_score(topic, events)
+            readiness = topic_readiness(topic, events)
             exam_topics.append((0 if score is None else 1, readiness, topic.id, topic, score))
 
         exam_topics.sort(key=lambda row: (row[0], row[1], row[2]))

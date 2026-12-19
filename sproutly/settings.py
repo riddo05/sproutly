@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'allauth.account',
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
+    'allauth.socialaccount.providers.github',
     'accounts',
     'workspace',
     'garden',
@@ -125,7 +126,7 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Sproutly <noreply@sproutly.app>')
 
-# Allauth & Google OAuth settings (stolen cleanly from Drydown)
+# Allauth & OAuth providers (Google + GitHub)
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'SCOPE': ['profile', 'email'],
@@ -137,7 +138,17 @@ SOCIALACCOUNT_PROVIDERS = {
                 'key': '',
             }
         ],
-    }
+    },
+    'github': {
+        'SCOPE': ['read:user', 'user:email'],
+        'APPS': [
+            {
+                'client_id': os.getenv('GITHUB_CLIENT_ID', ''),
+                'secret': os.getenv('GITHUB_CLIENT_SECRET', ''),
+                'key': '',
+            }
+        ],
+    },
 }
 
 SOCIALACCOUNT_LOGIN_ON_GET = True
