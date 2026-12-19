@@ -546,6 +546,15 @@ export default function GardenScene({ data, popId = null, stageTransition = null
   const scrollP = useScrollDisassembly(trackRef, pure)
 
   const subjects = data?.subjects || []
+  const [assembled, setAssembled] = useState(false)
+  useEffect(() => {
+    setAssembled(false)
+    const id = window.requestAnimationFrame(() => {
+      const t = window.setTimeout(() => setAssembled(true), 60)
+      return () => window.clearTimeout(t)
+    })
+    return () => window.cancelAnimationFrame(id)
+  }, [])
   const health = data?.health ?? 1
   const tier = health > 0.66 ? 0 : health > 0.4 ? 1 : 2
   const nextId = data?.next?.id ?? null
@@ -712,8 +721,11 @@ export default function GardenScene({ data, popId = null, stageTransition = null
             {tiles.map((t) => (
               <g
                 key={`cliff-${t.r}-${t.c}`}
-                className="garden-tile-rise"
-                style={{ animationDelay: `${(t.r + t.c) * 48}ms` }}
+                style={{
+                  opacity: assembled ? 1 : 0,
+                  transform: assembled ? 'translateY(0px)' : 'translateY(115px)',
+                  transition: `transform 0.78s cubic-bezier(0.34, 1.56, 0.64, 1) ${(t.r + t.c) * 65}ms, opacity 0.42s ease ${(t.r + t.c) * 65}ms`,
+                }}
               >
                 {t.isLeftEdge && (
                   <image
@@ -752,8 +764,11 @@ export default function GardenScene({ data, popId = null, stageTransition = null
             {tiles.map((t) => (
               <g
                 key={`tile-${t.r}-${t.c}`}
-                className="garden-tile-rise"
-                style={{ animationDelay: `${(t.r + t.c) * 48}ms` }}
+                style={{
+                  opacity: assembled ? 1 : 0,
+                  transform: assembled ? 'translateY(0px)' : 'translateY(115px)',
+                  transition: `transform 0.78s cubic-bezier(0.34, 1.56, 0.64, 1) ${(t.r + t.c) * 65}ms, opacity 0.42s ease ${(t.r + t.c) * 65}ms`,
+                }}
               >
                 <image
                   href={tileUrl(t.name)}
@@ -820,8 +835,11 @@ export default function GardenScene({ data, popId = null, stageTransition = null
               return (
                 <g
                   key={`acc-${idx}`}
-                  className="garden-prop-rise"
-                  style={{ animationDelay: `${420 + idx * 55}ms` }}
+                  style={{
+                    opacity: assembled ? 1 : 0,
+                    transform: assembled ? 'translateY(0px)' : 'translateY(48px)',
+                    transition: `transform 0.62s cubic-bezier(0.34, 1.68, 0.64, 1) ${520 + idx * 65}ms, opacity 0.35s ease ${520 + idx * 65}ms`,
+                  }}
                 >
                   <g
                     style={{
