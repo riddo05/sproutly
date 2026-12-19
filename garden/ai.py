@@ -50,12 +50,18 @@ def _rules_mode(topic, student_text):
     }
 
 
-def _parse_json_reply(raw_text):
+def _parse_json_reply(raw_text, mode='live'):
     """Safely extract and validate the JSON object returned by the AI."""
     cleaned = raw_text.strip()
     if cleaned.startswith('```'):
         lines = cleaned.splitlines()
         cleaned = '\n'.join(lines[1:-1] if lines[-1].strip().startswith('```') else lines[1:]).strip()
+
+    # Handle models that wrap JSON with a short preamble/postamble
+    start = cleaned.find('{')
+    end = cleaned.rfind('}')
+    if start != -1 and end != -1 and end > start:
+        cleaned = cleaned[start:end + 1]
 
     data = json.loads(cleaned)
     reply = str(data['reply']).strip()
@@ -67,21 +73,43 @@ def _parse_json_reply(raw_text):
         'reply': reply,
         'score': score,
         'missed': missed,
-        'mode': 'live',
+        'mode': mode,
     }
 
 
-def ask_bleep(topic, student_text):
-    """Ask Bleep to grade the student's explanation. Uses Live AI if ANTHROPIC_API_KEY is set, else rules mode."""
-    api_key = os.getenv('ANTHROPIC_API_KEY', '').strip()
-    if not api_key:
-        return _rules_mode(topic, student_text)
+def _ask_openai_compatible(url, model, api_key, user_message):
+    """Call an OpenAI-compatible endpoint (e.g. Qwen 2.5 hosted on Kaggle via ngrok/Cloudflare/vLLM/Ollama)."""
+    headers = {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Sproutly-Bleep/1.0',
+        'ngrok-skip-browser-warning': 'true',
+    }
+    if api_key:
+        headers['Authorization'] = f'Bearer {api_key}'
 
-    user_message = (
-        f"Topic: {topic.name}\n"
-        f"Key concepts: {topic.keywords or 'None listed'}\n"
-        f"Student explanation: {student_text}"
+    payload = {
+        'model': model,
+        'messages': [
+            {'role': 'system', 'content': BLEEP_SYSTEM_PROMPT},
+            {'role': 'user', 'content': user_message},
+        ],
+        'temperature': 0.3,
+        'max_tokens': 800,
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode('utf-8'),
+        headers=headers,
+        method='POST',
     )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        body = json.loads(resp.read().decode('utf-8'))
+
+    raw_text = body['choices'][0]['message']['content']
+    return _parse_json_reply(raw_text, mode='qwen')
+
+
+def _ask_anthropic(api_key, user_message):
     payload = {
         'model': 'claude-3-5-haiku-latest',
         'max_tokens': 300,
@@ -98,12 +126,40 @@ def ask_bleep(topic, student_text):
         },
         method='POST',
     )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        body = json.loads(resp.read().decode('utf-8'))
+    raw_text = body['content'][0]['text']
+    return _parse_json_reply(raw_text, mode='live')
 
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = json.loads(resp.read().decode('utf-8'))
-        raw_text = body['content'][0]['text']
-        return _parse_json_reply(raw_text)
-    except Exception:
-        # On any network, API, or JSON parsing error, fall back to rules mode.
-        return _rules_mode(topic, student_text)
+
+def ask_bleep(topic, student_text):
+    """Ask Bleep to grade the student's explanation.
+
+    Priority:
+      1. BLEEP_API_URL (Kaggle / Qwen 2.5 OpenAI-compatible endpoint)
+      2. ANTHROPIC_API_KEY (Claude Haiku)
+      3. Local keyword/rules fallback
+    """
+    user_message = (
+        f"Topic: {topic.name}\n"
+        f"Key concepts: {topic.keywords or 'None listed'}\n"
+        f"Student explanation: {student_text}"
+    )
+
+    bleep_url = os.getenv('BLEEP_API_URL', '').strip()
+    if bleep_url:
+        model = os.getenv('BLEEP_MODEL', 'Qwen/Qwen2.5-3B-Instruct').strip()
+        api_key = os.getenv('BLEEP_API_KEY', '').strip()
+        try:
+            return _ask_openai_compatible(bleep_url, model, api_key, user_message)
+        except Exception:
+            pass
+
+    anthropic_key = os.getenv('ANTHROPIC_API_KEY', '').strip()
+    if anthropic_key:
+        try:
+            return _ask_anthropic(anthropic_key, user_message)
+        except Exception:
+            pass
+
+    return _rules_mode(topic, student_text)
