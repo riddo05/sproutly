@@ -28,30 +28,206 @@ const TUTORIAL_KEY_PREFIX = 'sproutly_tutorial_seen_v1:'
 
 const TUTORIAL_STEPS = [
   {
-    badge: 'Step 1 of 4',
-    title: 'Welcome to Sproutly',
-    body: 'Every topic you study lives as a plant in your isometric memory garden. Freshly reviewed topics stand tall as lush trees; fading ones droop so you instantly see what needs attention.',
-    hint: 'Tip: Click any plant on Today or Garden to inspect its freshness and stage.',
+    selector: '.primary-nav, .header-nav, nav[aria-label="Primary navigation"]',
+    title: 'Navigation bar',
+    body: 'Jump between Today, Garden, Focus, Teach Bleep, My work, Subjects, and Progress from here.',
   },
   {
-    badge: 'Step 2 of 4',
-    title: 'Plant your subjects & topics',
-    body: 'Head to Subjects to add your classes and topics with a few comma-separated keywords — or click "Load starter garden" on Today to try sample topics right away.',
-    hint: 'Each topic gets its own plant inside your garden.',
+    selector: '.kpi-strip',
+    title: 'Weekly stats',
+    body: 'Track your focus minutes this week, completed tasks, and overall garden health at a glance.',
   },
   {
-    badge: 'Step 3 of 4',
-    title: 'Focus & Teach Bleep',
-    body: 'Run a Focus block to build momentum (it auto-pauses if you switch tabs). Then open Teach Bleep and explain a topic in your own words — Bleep gives you a live AI score, missed concepts, and a follow-up question.',
-    hint: 'Explaining out loud boosts long-term recall faster than re-reading.',
+    selector: '.page-header .btn-primary',
+    title: 'Focus button',
+    body: 'Click Focus to start a distraction-free study block — it auto-pauses if you switch tabs.',
   },
   {
-    badge: 'Step 4 of 4',
-    title: 'Keep your garden thriving',
-    body: 'Your Today dashboard ranks overdue tasks, weak topics, and upcoming exams in one priority queue. Spend a few minutes each day tending the top item and watch your plants bloom and bear fruit.',
-    hint: 'You can replay this tour anytime from the Tour link in the footer.',
+    selector: '.page-header .btn-accent',
+    title: 'Teach Bleep (AI)',
+    body: 'Explain a topic in your own words. Bleep scores your recall live, flags missed ideas, and asks a follow-up question.',
+  },
+  {
+    selector: '#home-garden-heading, .garden-section',
+    title: 'Study garden',
+    body: 'Every topic lives here as its own plant. Click any tree or sapling to inspect freshness and start reviewing.',
+  },
+  {
+    selector: '[aria-labelledby="priorities-heading"]',
+    title: 'Priority queue',
+    body: 'Ranked automatically by recall freshness and upcoming deadlines so you always know what to study next.',
+  },
+  {
+    selector: '.dashboard-quick-nav',
+    title: 'Quick access',
+    body: 'Open My work, Progress, or Subjects in one click. You can replay this tour anytime from the Tour link in the footer.',
   },
 ]
+
+function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
+  const [rect, setRect] = useState(null)
+  const [pulseKey, setPulseKey] = useState(0)
+  const activeStep = steps[stepIndex]
+
+  useEffect(() => {
+    if (!activeStep) return
+    let rafId = null
+    let timerId = null
+
+    function measure() {
+      const el = document.querySelector(activeStep.selector)
+      if (!el) {
+        setRect(null)
+        return
+      }
+      const r = el.getBoundingClientRect()
+      setRect({
+        top: r.top,
+        left: r.left,
+        width: r.width,
+        height: r.height,
+        right: r.right,
+        bottom: r.bottom,
+      })
+    }
+
+    const target = document.querySelector(activeStep.selector)
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+      timerId = window.setTimeout(() => {
+        measure()
+        setPulseKey((k) => k + 1)
+      }, 260)
+    } else {
+      measure()
+    }
+
+    const handleMove = () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      rafId = window.requestAnimationFrame(measure)
+    }
+
+    window.addEventListener('resize', handleMove)
+    window.addEventListener('scroll', handleMove, true)
+    return () => {
+      window.removeEventListener('resize', handleMove)
+      window.removeEventListener('scroll', handleMove, true)
+      if (rafId) window.cancelAnimationFrame(rafId)
+      if (timerId) window.clearTimeout(timerId)
+    }
+  }, [activeStep])
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+
+  // Cursor rests near the bottom-center / inner corner of the highlighted element
+  const cursorX = rect
+    ? Math.min(vw - 36, Math.max(20, rect.left + Math.min(rect.width * 0.55, 190)))
+    : vw / 2
+  const cursorY = rect
+    ? Math.min(vh - 36, Math.max(20, rect.top + Math.min(rect.height * 0.55, 68)))
+    : vh / 2
+
+  // Popover positioned beside cursor, auto-clamped to viewport
+  const cardW = Math.min(310, vw - 24)
+  const cardH = 190
+  let popLeft = cursorX + 24
+  if (popLeft + cardW > vw - 14) {
+    popLeft = Math.max(12, cursorX - cardW - 18)
+  }
+  let popTop = cursorY + 18
+  if (popTop + cardH > vh - 14) {
+    popTop = Math.max(12, cursorY - cardH - 12)
+  }
+
+  return (
+    <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="Interactive feature tour">
+      {/* Soft spotlight ring around active element */}
+      {rect && (
+        <div
+          className="tour-spotlight"
+          style={{
+            top: `${Math.max(4, rect.top - 6)}px`,
+            left: `${Math.max(4, rect.left - 6)}px`,
+            width: `${Math.max(24, rect.width + 12)}px`,
+            height: `${Math.max(24, rect.height + 12)}px`,
+          }}
+        />
+      )}
+
+      {/* Animated SVG Mouse Cursor + arrival click ripple */}
+      <div
+        className="tour-cursor-wrap"
+        style={{
+          transform: `translate3d(${cursorX}px, ${cursorY}px, 0)`,
+        }}
+        aria-hidden="true"
+      >
+        <span key={pulseKey} className="tour-cursor-ripple" />
+        <svg className="tour-cursor-svg" width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <path
+            d="M5 3L22.5 14.2L14.2 15.8L10.2 23.5L5 3Z"
+            fill="#0f1410"
+            stroke="#ffffff"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
+
+      {/* Floating popup right beside the mouse cursor */}
+      <div
+        className="tour-popover"
+        style={{
+          width: `${cardW}px`,
+          transform: `translate3d(${popLeft}px, ${popTop}px, 0)`,
+        }}
+      >
+        <div className="spread-row" style={{ marginBottom: '0.45rem' }}>
+          <span className="tutorial-step-pill">
+            {stepIndex + 1} / {steps.length}
+          </span>
+          <button type="button" className="footer-legal-btn tutorial-skip-btn" onClick={onClose}>
+            Skip
+          </button>
+        </div>
+
+        <div key={stepIndex} className="tutorial-step-content" style={{ marginBottom: '0.85rem' }}>
+          <h2 className="tour-popover-title">{activeStep.title}</h2>
+          <p className="tour-popover-body">{activeStep.body}</p>
+        </div>
+
+        <div className="tour-popover-footer">
+          <div className="tutorial-dots" aria-hidden="true">
+            {steps.map((_, idx) => (
+              <span
+                key={idx}
+                className={`tutorial-dot ${idx === stepIndex ? 'active' : ''}`}
+              />
+            ))}
+          </div>
+          <div className="action-row" style={{ gap: '0.4rem' }}>
+            {stepIndex > 0 && (
+              <button type="button" className="btn-secondary btn-sm" onClick={onBack}>
+                Back
+              </button>
+            )}
+            {stepIndex < steps.length - 1 ? (
+              <button type="button" className="btn-primary btn-sm" onClick={onNext}>
+                Next
+              </button>
+            ) : (
+              <button type="button" className="btn-primary btn-sm" onClick={onClose}>
+                Done
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 
 const COOKIE_CONSENT_KEY = 'sproutly_cookie_consent_v1'
 
@@ -314,75 +490,6 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
         </div>
       )}
 
-      {showTutorial && user && (
-        <div
-          className="tutorial-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tutorial-modal-title"
-          onClick={dismissTutorial}
-        >
-          <div className="tutorial-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="spread-row" style={{ marginBottom: '0.85rem' }}>
-              <span className="tutorial-step-pill">{TUTORIAL_STEPS[tutorialStep].badge}</span>
-              <button type="button" className="footer-legal-btn tutorial-skip-btn" onClick={dismissTutorial}>
-                Skip tour
-              </button>
-            </div>
-
-            <div key={tutorialStep} className="tutorial-step-content">
-              <h2 id="tutorial-modal-title" className="tutorial-title">
-                {TUTORIAL_STEPS[tutorialStep].title}
-              </h2>
-              <p className="tutorial-body">
-                {TUTORIAL_STEPS[tutorialStep].body}
-              </p>
-              <div className="tutorial-hint">
-                {TUTORIAL_STEPS[tutorialStep].hint}
-              </div>
-            </div>
-
-            <div className="tutorial-footer">
-              <div className="tutorial-dots" aria-hidden="true">
-                {TUTORIAL_STEPS.map((_, idx) => (
-                  <span
-                    key={idx}
-                    className={`tutorial-dot ${idx === tutorialStep ? 'active' : ''}`}
-                  />
-                ))}
-              </div>
-              <div className="action-row">
-                {tutorialStep > 0 && (
-                  <button
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={() => setTutorialStep((s) => Math.max(0, s - 1))}
-                  >
-                    Back
-                  </button>
-                )}
-                {tutorialStep < TUTORIAL_STEPS.length - 1 ? (
-                  <button
-                    type="button"
-                    className="btn-primary btn-sm"
-                    onClick={() => setTutorialStep((s) => s + 1)}
-                  >
-                    Next
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn-primary btn-sm"
-                    onClick={dismissTutorial}
-                  >
-                    Start studying
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -726,6 +833,7 @@ export default function App() {
   }
 
   function openTutorial() {
+    navigate('today')
     setTutorialStep(0)
     setShowTutorial(true)
   }
@@ -2200,6 +2308,15 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+      {showTutorial && user && view === 'today' && (
+        <GuidedCursorTour
+          steps={TUTORIAL_STEPS}
+          stepIndex={tutorialStep}
+          onBack={() => setTutorialStep((s) => Math.max(0, s - 1))}
+          onNext={() => setTutorialStep((s) => Math.min(TUTORIAL_STEPS.length - 1, s + 1))}
+          onClose={dismissTutorial}
+        />
       )}
     </div>
   )
