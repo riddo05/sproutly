@@ -292,6 +292,8 @@ export default function App() {
   const [selectedTopicId, setSelectedTopicId] = useState('')
   const [twoMinCheck, setTwoMinCheck] = useState(false)
   const [popId, setPopId] = useState(null)
+  const [stageTransition, setStageTransition] = useState(null)
+  const [inspectedTopic, setInspectedTopic] = useState(null)
   const [highlightNext, setHighlightNext] = useState(false)
 
   const [authForm, setAuthForm] = useState({ username: '', email: '', password: '' })
@@ -485,6 +487,18 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [timerRunning, pausedByTab])
 
+  function openInspectTopic(topicId) {
+    const subs = dashboard?.garden?.subjects || []
+    for (const s of subs) {
+      const found = (s.topics || []).find((t) => t.id === topicId)
+      if (found) {
+        setInspectedTopic({ ...found, subjectName: s.name })
+        return
+      }
+    }
+    openTeachForTopic(topicId)
+  }
+
   function openTeachForTopic(topicId, isCheck = false) {
     setSelectedTopicId(String(topicId))
     setTwoMinCheck(isCheck)
@@ -615,7 +629,12 @@ export default function App() {
       const res = await api.teach({ topic_id: Number(topicId), student_text: teachText })
       setTeachResult(res)
       setPopId(res.pop_id)
+      if (res.old_stage && res.new_stage && res.old_stage !== res.new_stage) {
+        setStageTransition({ topicId: res.topic_id, fromStage: res.old_stage, toStage: res.new_stage })
+        setTimeout(() => setStageTransition(null), 1800)
+      }
       await loadAllData()
+      navigate('garden')
     } catch (err) {
       showFlash(err.message, 'error')
     } finally {
@@ -1016,9 +1035,63 @@ export default function App() {
                     <GardenScene
                       data={dashboard?.garden}
                       popId={popId}
+                      stageTransition={stageTransition}
                       highlightNext={highlightNext}
-                      onPlant={(id) => openTeachForTopic(id)}
+                      onPlant={(id) => openInspectTopic(id)}
                     />
+
+                    {inspectedTopic && (
+                      <div className="panel stack-sm" role="region" aria-label="Plant inspect">
+                        <div className="panel-head">
+                          <div>
+                            <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
+                            <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
+                          </div>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
+                        </div>
+                        <p className="record-meta">{inspectedTopic.evidence}</p>
+                        <div className="action-row">
+                          <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
+                            Teach Bleep
+                          </button>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openFocusForTopic(id) }}>
+                            Focus
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {dashboard?.garden?.days_tended && (
+                      <div className="days-tended-row" aria-label="Days tended this week">
+                        <span className="record-meta">Days tended this week</span>
+                        <div className="days-tended-dots">
+                          {dashboard.garden.days_tended.map((d) => (
+                            <span
+                              key={d.date}
+                              className={`day-dot ${d.tended ? 'tended' : ''}`}
+                              title={`${d.date}: ${d.tended ? 'Tended' : 'Not tended'}`}
+                            >
+                              {d.label}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="panel stack-sm" aria-label="Garden journal">
+                      <h3 className="panel-title">Garden journal</h3>
+                      {dashboard?.garden?.journal?.length ? (
+                        <ul className="stack-xs">
+                          {dashboard.garden.journal.map((entry, idx) => (
+                            <li key={`${entry.kind}-${idx}`} className="record-meta">
+                              <strong>{entry.title}</strong> ({entry.date}): {entry.detail}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="record-meta">No milestones yet — tend your plants to record your first entry.</p>
+                      )}
+                    </div>
 
                     {highlightNext && dashboard?.garden?.why && (
                       <div className="notice" role="status">
@@ -1030,13 +1103,36 @@ export default function App() {
               )}
 
               {view === 'garden' && (
-                <GardenScene
-                  data={dashboard?.garden}
-                  popId={popId}
-                  highlightNext={false}
-                  pure={true}
-                  onPlant={(id) => openTeachForTopic(id)}
-                />
+                <div className="stack-md">
+                  <GardenScene
+                    data={dashboard?.garden}
+                    popId={popId}
+                    stageTransition={stageTransition}
+                    highlightNext={false}
+                    pure={true}
+                    onPlant={(id) => openInspectTopic(id)}
+                  />
+                  {inspectedTopic && (
+                    <div className="panel stack-sm" role="region" aria-label="Plant inspect">
+                      <div className="panel-head">
+                        <div>
+                          <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
+                          <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
+                        </div>
+                        <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
+                      </div>
+                      <p className="record-meta">{inspectedTopic.evidence}</p>
+                      <div className="action-row">
+                        <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
+                          Teach Bleep
+                        </button>
+                        <button type="button" className="btn-secondary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openFocusForTopic(id) }}>
+                          Focus
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
 
               {view === 'focus' && (

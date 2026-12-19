@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -91,13 +92,36 @@ class TeachAttempt(models.Model):
         return f"{self.topic.name} ({self.score}%)"
 
 
+class Exam(models.Model):
+    """An upcoming exam covering a chosen set of topics."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='garden_exams',
+    )
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        related_name='exams',
+    )
+    name = models.CharField(max_length=150)
+    date = models.DateField()
+    topics = models.ManyToManyField(Topic, blank=True, related_name='exams')
+
+    class Meta:
+        ordering = ['date', 'name']
+
+    def __str__(self):
+        return f"{self.subject.name}: {self.name}"
+
+
 class StudyEvent(models.Model):
-    """A timestamped study action used to calculate memory freshness and strength."""
+    """A timestamped study action used to calculate memory freshness and readiness."""
 
     class KindChoices(models.TextChoices):
         FOCUS = 'focus', 'Focus'
-        TEACH = 'teach', 'Teach'
-        QUIZ = 'quiz', 'Quiz'
+        CHECK = 'check', 'Check'
         TASK_DONE = 'task_done', 'Task Done'
 
     user = models.ForeignKey(
@@ -108,6 +132,8 @@ class StudyEvent(models.Model):
     topic = models.ForeignKey(
         Topic,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name='events',
     )
     task = models.ForeignKey(
@@ -119,11 +145,16 @@ class StudyEvent(models.Model):
     )
     kind = models.CharField(max_length=20, choices=KindChoices.choices)
     minutes = models.IntegerField(default=0)
-    score = models.IntegerField(null=True, blank=True)
+    score = models.IntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.topic.name} · {self.kind}"
+        target = self.topic.name if self.topic else (self.task.title if self.task else 'General')
+        return f"{target} · {self.kind}"

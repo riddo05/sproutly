@@ -346,7 +346,7 @@ function LegendClickIcon() {
 }
 
 /* One SINGLE tree OR bush OR seedling representing each topic directly on the meadow */
-function TopicSpecimen({ topic, x, y, index, isNext, isPop, onSelect, liftP }) {
+function TopicSpecimen({ topic, x, y, index, isNext, isPop, isStageUpgrade, onSelect, liftP }) {
   const r = topic.fresh ?? topic.freshness ?? 0
   const pct = Math.round(r * 100)
   const strengthLabel = Number(topic.strength ?? 2).toFixed(1)
@@ -422,8 +422,8 @@ function TopicSpecimen({ topic, x, y, index, isNext, isPop, onSelect, liftP }) {
         )}
 
         <g
-          className={isPop ? 'pop' : 'grow'}
-          style={{ transformOrigin: `${x}px ${y}px`, animationDelay: `${index * 0.07}s` }}
+          className={isStageUpgrade ? 'stage-upgrade' : (isPop ? 'pop' : 'grow')}
+          style={{ transformOrigin: `${x}px ${y}px`, animationDelay: isStageUpgrade ? '0s' : `${index * 0.07}s` }}
         >
           {spriteHref ? (
             <>
@@ -539,8 +539,10 @@ function PlantLabel({ topic, x, y, isNext, onSelect, liftP }) {
   )
 }
 
-export default function GardenScene({ data, popId = null, highlightNext = false, pure = false, onPlant }) {
+export default function GardenScene({ data, popId = null, stageTransition = null, highlightNext = false, pure = false, onPlant }) {
   const trackRef = useRef(null)
+  const prevWeedSpotsRef = useRef([])
+  const [exitingWeeds, setExitingWeeds] = useState([])
   const scrollP = useScrollDisassembly(trackRef, pure)
 
   const subjects = data?.subjects || []
@@ -617,6 +619,18 @@ export default function GardenScene({ data, popId = null, highlightNext = false,
     { col: 4.85, row: 4.65 },
     { col: 3.65, row: 5.2 },
   ].slice(0, Math.min(4, totalLate))
+
+  useEffect(() => {
+    const prev = prevWeedSpotsRef.current
+    if (prev.length > weedSpots.length) {
+      const removed = prev.slice(weedSpots.length)
+      setExitingWeeds(removed)
+      const t = setTimeout(() => setExitingWeeds([]), 650)
+      prevWeedSpotsRef.current = weedSpots
+      return () => clearTimeout(t)
+    }
+    prevWeedSpotsRef.current = weedSpots
+  }, [totalLate])
 
   const gardenMarkup = (
     <figure className="garden-figure">
@@ -808,7 +822,15 @@ export default function GardenScene({ data, popId = null, highlightNext = false,
             })}
           </g>
 
-          {/* Overdue weeds */}
+          {/* Overdue weeds + short exit animation when a task is completed */}
+          {exitingWeeds.map((spot, wi) => {
+            const { x, y } = isoToScreen(spot.col, spot.row, originX, originY)
+            return (
+              <g key={`weed-exit-${wi}`} className="weed-exit" style={{ transformOrigin: `${x}px ${y + TILE_H / 2}px` }}>
+                <Weed x={x} y={y + TILE_H / 2} />
+              </g>
+            )
+          })}
           {weedSpots.map((spot, wi) => {
             const { x, y } = isoToScreen(spot.col, spot.row, originX, originY)
             const wp = rangeProgress(scrollP, 0.18 + wi * 0.035, 0.56)
@@ -843,6 +865,7 @@ export default function GardenScene({ data, popId = null, highlightNext = false,
                 index={idx}
                 isNext={isNext}
                 isPop={popId === topic.id}
+                isStageUpgrade={stageTransition?.topicId === topic.id}
                 onSelect={onPlant}
                 liftP={liftP}
               />

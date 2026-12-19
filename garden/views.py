@@ -78,7 +78,7 @@ def teach(request, topic_id=None):
                 score=result['score'],
                 missed=', '.join(result['missed']),
             )
-            record_event(request.user, topic, kind='teach', score=result['score'])
+            record_event(request.user, 'check', topic=topic, score=result['score'])
             request.session['pop_id'] = topic.id
         else:
             messages.error(request, 'Write a short explanation before sending to Bleep.')
@@ -109,7 +109,7 @@ def focus_view(request, topic_id=None):
         except ValueError:
             seconds = 0
         minutes = max(1, round(seconds / 60)) if seconds > 0 else 0
-        record_event(request.user, topic, kind='focus', minutes=minutes)
+        record_event(request.user, 'focus', topic=topic, minutes=minutes)
         return redirect(reverse('garden:teach', kwargs={'topic_id': topic.pk}) + '?check=2min')
 
     return render(request, 'garden/focus.html', {

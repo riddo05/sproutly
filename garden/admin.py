@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import StudyEvent, Subject, Task, TeachAttempt, Topic
+from .models import Exam, StudyEvent, Subject, Task, TeachAttempt, Topic
 
 
 @admin.register(Subject)
@@ -29,6 +29,13 @@ class TeachAttemptAdmin(admin.ModelAdmin):
     list_display = ('topic', 'score', 'created_at')
     list_filter = ('topic',)
     search_fields = ('text', 'missed')
+
+
+@admin.register(Exam)
+class ExamAdmin(admin.ModelAdmin):
+    list_display = ('name', 'subject', 'user', 'date')
+    list_filter = ('subject', 'user')
+    search_fields = ('name',)
 
 
 @admin.register(StudyEvent)

@@ -10,30 +10,41 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .ai import ask_bleep
-from .models import StudyEvent, Subject, Task, TeachAttempt, Topic
-from .services import freshness, priority, record_event
+from .models import Exam, StudyEvent, Subject, Task, TeachAttempt, Topic
+from .services import (
+    exam_readiness,
+    freshness,
+    last_check_score,
+    priority,
+    record_event,
+    stage,
+    topic_readiness,
+)
 
 
 class GardenModelsAndSeedTests(TestCase):
     """Verify garden models, admin registration, and the seed command."""
 
     def test_admin_registration(self):
-        for model in (Subject, Topic, Task, TeachAttempt):
+        for model in (Subject, Topic, Task, TeachAttempt, Exam, StudyEvent):
             self.assertIn(model, admin.site._registry)
 
     def test_seed_command_creates_sample_data(self):
         call_command('seed')
         User = get_user_model()
         student = User.objects.get(username='student_sam')
-        self.assertEqual(Subject.objects.filter(user=student).count(), 3)
-        self.assertEqual(Topic.objects.filter(subject__user=student).count(), 7)
+        self.assertEqual(student.profile.study_track, 'Grade 10')
+        self.assertEqual(Subject.objects.filter(user=student).count(), 5)
+        self.assertEqual(Topic.objects.filter(subject__user=student).count(), 15)
+        self.assertEqual(Exam.objects.filter(user=student).count(), 2)
         self.assertEqual(Task.objects.filter(user=student).count(), 4)
         overdue_count = Task.objects.filter(
             user=student,
             done=False,
             due_date__lt=timezone.localdate(),
         ).count()
-        self.assertGreaterEqual(overdue_count, 1)
+        self.assertEqual(overdue_count, 1)
+        self.assertGreater(StudyEvent.objects.filter(user=student).count(), 0)
 
 
 class GardenPagesTests(TestCase):
@@ -147,6 +158,10 @@ class GardenPagesTests(TestCase):
             done=False,
         )
 
+        # Seed a StudyEvent 2 days ago so freshness is ~exp(-1) -> wilting
+        ev = record_event(self.user, 'focus', topic=topic, minutes=20)
+        StudyEvent.objects.filter(pk=ev.pk).update(created_at=timezone.now() - timedelta(days=2))
+
         # Garden page renders with json_script data, Study Next button, freshness, stage, and overdue_count
         res = self.client.get(reverse('garden:garden'))
         self.assertEqual(res.status_code, 200)
@@ -156,7 +171,8 @@ class GardenPagesTests(TestCase):
         subj_state = res.context['state']['subjects'][0]
         self.assertEqual(subj_state['overdue_count'], 1)
         self.assertIn('freshness', subj_state['topics'][0])
-        self.assertEqual(subj_state['topics'][0]['stage'], 'wilting')
+        self.assertIn('evidence', subj_state['topics'][0])
+        self.assertEqual(subj_state['topics'][0]['stage'], 'sprout')
         self.assertIn('Biology homework is overdue', res.context['state']['why'])
 
         # Priority formula includes +0.15 per overdue task and +0.3 if exam within 7 days
@@ -186,7 +202,7 @@ class GardenPagesTests(TestCase):
         self.assertContains(teach_res, 'sunlight')
         self.assertContains(teach_res, reverse('garden:garden'))
         self.assertEqual(TeachAttempt.objects.filter(topic=topic).count(), 1)
-        self.assertEqual(StudyEvent.objects.filter(topic=topic, kind='teach').count(), 1)
+        self.assertEqual(StudyEvent.objects.filter(topic=topic, kind='check').count(), 1)
         self.assertEqual(self.client.session.get('pop_id'), topic.pk)
 
         # Garden page pops pop_id on visit
@@ -223,13 +239,12 @@ class GardenPagesTests(TestCase):
             subject=subject,
             name='Industrial Revolution',
             strength=10.0,
-            last_reviewed=timezone.now(),
         )
+        record_event(self.user, 'focus', topic=fresh_topic, minutes=15)
         wilting_topic = Topic.objects.create(
             subject=subject,
             name='WWI Causes',
             strength=1.0,
-            last_reviewed=timezone.now() - timedelta(days=5),
         )
         Task.objects.create(user=self.user, subject=subject, title='Task 1', done=True)
         Task.objects.create(user=self.user, subject=subject, title='Task 2', done=False)
@@ -277,13 +292,13 @@ class GardenPagesTests(TestCase):
             done=False,
         )
         Task.objects.create(user=self.user, subject=subject, title='Done task', done=True)
-        record_event(self.user, t1, kind='focus', minutes=30)
+        record_event(self.user, 'focus', topic=t1, minutes=30)
         StudyEvent.objects.filter(topic=t1).update(created_at=timezone.now() - timedelta(days=4))
 
         home_res = self.client.get(reverse('workspace:home'))
         self.assertEqual(home_res.status_code, 200)
         self.assertEqual(len(home_res.context['today_items']), 3)
-        self.assertEqual(home_res.context['week_minutes'], 30)
+        self.assertEqual(home_res.context['week_minutes'], 25)
         self.assertEqual(home_res.context['tasks_done'], 1)
         self.assertEqual(home_res.context['tasks_total'], 2)
         self.assertContains(home_res, 'Finish problem set')
@@ -312,24 +327,156 @@ class GardenPagesTests(TestCase):
         event = StudyEvent.objects.get(user=self.user, topic=topic, kind='focus')
         self.assertEqual(event.minutes, 2)
 
-    def test_record_event_and_freshness_from_latest_event(self):
+    def test_record_event_and_readiness_maths(self):
         subject = Subject.objects.create(user=self.user, name='Physics')
-        topic = Topic.objects.create(
-            subject=subject,
-            name='Optics',
-            strength=2.0,
-            last_reviewed=timezone.now() - timedelta(days=10),
-        )
-        # Before any StudyEvent, freshness uses topic.last_reviewed (very low)
-        self.assertLess(freshness(topic), 0.1)
+        topic = Topic.objects.create(subject=subject, name='Optics', strength=2.0)
+        empty_topic = Topic.objects.create(subject=subject, name='Waves', strength=2.0)
 
-        # Recording a teach event grows strength and resets freshness near 1.0
-        event = record_event(self.user, topic, kind='teach', score=60)
-        self.assertEqual(event.kind, 'teach')
+        # No events -> freshness 0, last_check_score None, topic_readiness 0
+        self.assertEqual(freshness(topic), 0.0)
+        self.assertIsNone(last_check_score(topic))
+        self.assertEqual(topic_readiness(topic), 0.0)
+
+        # Focus event gives freshness > 0, but never checked -> topic_readiness still 0
+        record_event(self.user, 'focus', topic=topic, minutes=20)
+        self.assertGreater(freshness(topic), 0.95)
+        self.assertIsNone(last_check_score(topic))
+        self.assertEqual(topic_readiness(topic), 0.0)
+
+        # Recording a check event grows strength and sets last_check_score & topic_readiness
+        event = record_event(self.user, 'check', topic=topic, score=60)
+        self.assertEqual(event.kind, 'check')
         topic.refresh_from_db()
         self.assertAlmostEqual(topic.strength, 4.0, places=2)
-        self.assertGreater(freshness(topic), 0.95)
+        self.assertEqual(last_check_score(topic), 60)
+        self.assertAlmostEqual(topic_readiness(topic), 0.60, places=2)
 
-        # Shifting the latest event back by 4 days drops freshness to ~e^-1 (~0.368)
-        StudyEvent.objects.filter(pk=event.pk).update(created_at=timezone.now() - timedelta(days=4))
+        # Shifting all events for this topic back by 4 days drops freshness to ~e^-1 (~0.368)
+        StudyEvent.objects.filter(topic=topic).update(created_at=timezone.now() - timedelta(days=4))
         self.assertAlmostEqual(freshness(topic), 0.368, places=2)
+        self.assertAlmostEqual(topic_readiness(topic), 0.60 * 0.368, places=2)
+
+        # Exam readiness: 0 when no topics, average topic_readiness when topics exist
+        exam = Exam.objects.create(
+            user=self.user,
+            subject=subject,
+            name='Physics Midterm',
+            date=timezone.localdate() + timedelta(days=6),
+        )
+        self.assertEqual(exam_readiness(exam), 0.0)
+        exam.topics.add(topic, empty_topic)
+        expected_exam_readiness = (topic_readiness(topic) + 0.0) / 2
+        self.assertAlmostEqual(exam_readiness(exam), expected_exam_readiness, places=4)
+
+    def test_api_readiness_and_tonight_ordering_and_minutes(self):
+        # Unauthenticated requests return 401 JSON
+        self.assertEqual(self.client.get('/api/readiness').status_code, 401)
+        self.assertEqual(self.client.get('/api/tonight?minutes=60').status_code, 401)
+
+        self.client.login(username='gardener', password='StudyPass123!')
+        today = timezone.localdate()
+
+        bio = Subject.objects.create(user=self.user, name='Biology')
+        maths = Subject.objects.create(user=self.user, name='Maths')
+
+        # Nearest exam (6 days): one checked topic, one never-checked topic
+        t_checked = Topic.objects.create(subject=bio, name='Photosynthesis', strength=2.0)
+        record_event(self.user, 'check', topic=t_checked, score=80)
+        t_unchecked = Topic.objects.create(subject=bio, name='Cell Division', strength=2.0)
+
+        # Next exam (12 days): one topic
+        t_next_exam = Topic.objects.create(subject=maths, name='Quadratics', strength=2.0)
+
+        bio_exam = Exam.objects.create(
+            user=self.user, subject=bio, name="Friday's Biology mock", date=today + timedelta(days=6)
+        )
+        bio_exam.topics.add(t_checked, t_unchecked)
+
+        maths_exam = Exam.objects.create(
+            user=self.user, subject=maths, name='Maths Midterm', date=today + timedelta(days=12)
+        )
+        maths_exam.topics.add(t_next_exam)
+
+        # Overdue task (20 min)
+        Task.objects.create(
+            user=self.user,
+            subject=bio,
+            title='Lab worksheet',
+            due_date=today - timedelta(days=1),
+            done=False,
+        )
+
+        # 1) /api/readiness
+        readiness_res = self.client.get('/api/readiness')
+        self.assertEqual(readiness_res.status_code, 200)
+        exams_data = readiness_res.json()['exams']
+        self.assertEqual(len(exams_data), 2)
+        self.assertEqual(exams_data[0]['name'], "Friday's Biology mock")
+        self.assertEqual(exams_data[0]['days_left'], 6)
+        topics_by_name = {t['name']: t for t in exams_data[0]['topics']}
+        self.assertTrue(topics_by_name['Photosynthesis']['checked'])
+        self.assertFalse(topics_by_name['Cell Division']['checked'])
+
+        # 2) /api/tonight?minutes=30 -> only the 20-min overdue task fits (20 + 30 > 30)
+        res_30 = self.client.get('/api/tonight?minutes=30')
+        self.assertEqual(res_30.status_code, 200)
+        data_30 = res_30.json()
+        self.assertEqual(data_30['minutes'], 30)
+        self.assertEqual([i['title'] for i in data_30['items']], ['Lab worksheet'])
+
+        # 3) /api/tonight?minutes=60 -> task (20) + never-checked nearest-exam topic (30) = 50 <= 60
+        res_60 = self.client.get('/api/tonight?minutes=60')
+        data_60 = res_60.json()
+        self.assertEqual(
+            [i['title'] for i in data_60['items']],
+            ['Lab worksheet', 'Cell Division'],
+        )
+        self.assertIn('Not checked yet', data_60['items'][1]['reason'])
+
+        # 4) /api/tonight?minutes=90 -> task (20) + Cell Division (30) + Photosynthesis (30) = 80 <= 90
+        res_90 = self.client.get('/api/tonight?minutes=90')
+        data_90 = res_90.json()
+        self.assertEqual(
+            [i['title'] for i in data_90['items']],
+            ['Lab worksheet', 'Cell Division', 'Photosynthesis'],
+        )
+        self.assertLessEqual(sum(i['minutes'] for i in data_90['items']), 90)
+        self.assertLessEqual(len(data_90['items']), 4)
+
+    def test_stage_progression_focus_cap_and_api_garden(self):
+        self.client.login(username='gardener', password='StudyPass123!')
+        subject = Subject.objects.create(user=self.user, name='Chemistry')
+        topic = Topic.objects.create(subject=subject, name='Acids & Bases', strength=2.0)
+
+        # 1) seed (no events)
+        self.assertEqual(stage(topic), 'seed')
+
+        # 2) sprout (has a focus event) + focus cap at 25 min/topic/day
+        ev1 = record_event(self.user, 'focus', topic=topic, minutes=20)
+        ev2 = record_event(self.user, 'focus', topic=topic, minutes=15)
+        self.assertEqual(ev1.minutes, 20)
+        self.assertEqual(ev2.minutes, 5)  # capped at 25 total today
+        self.assertEqual(stage(topic), 'sprout')
+
+        # 3) leafy (check score >= 50)
+        record_event(self.user, 'check', topic=topic, score=55)
+        self.assertEqual(stage(topic), 'leafy')
+
+        # 4) bloom (latest check >= 80 and freshness > 0.6)
+        c1 = record_event(self.user, 'check', topic=topic, score=85)
+        self.assertEqual(stage(topic), 'bloom')
+
+        # 5) fruit (two checks >= 70 on different days, at least 3 days apart)
+        StudyEvent.objects.filter(pk=c1.pk).update(created_at=timezone.now() - timedelta(days=4))
+        record_event(self.user, 'check', topic=topic, score=75)
+        self.assertEqual(stage(topic), 'fruit')
+
+        # /api/garden exposes stage, evidence, days_tended, and journal
+        res = self.client.get('/api/garden/')
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        topic_payload = data['subjects'][0]['topics'][0]
+        self.assertEqual(topic_payload['stage'], 'fruit')
+        self.assertIn('bearing fruit', topic_payload['evidence'])
+        self.assertEqual(len(data['days_tended']), 7)
+        self.assertTrue(any(j['kind'] == 'first_fruit' for j in data['journal']))

@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from . import api
 
@@ -21,6 +21,8 @@ urlpatterns = [
     path('focus/', api.api_focus, name='api_focus'),
     path('teach/', api.api_teach, name='api_teach'),
     path('progress/', api.api_progress, name='api_progress'),
+    re_path(r'^readiness/?$', api.api_readiness, name='api_readiness'),
+    re_path(r'^tonight/?$', api.api_tonight, name='api_tonight'),
 
     path('profile/', api.api_profile, name='api_profile'),
     path('settings/', api.api_settings, name='api_settings'),

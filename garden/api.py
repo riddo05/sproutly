@@ -16,8 +16,20 @@ from accounts.models import Profile, UserSettings
 
 from .ai import ask_bleep
 from .forms import SubjectForm, TaskForm, TopicForm
-from .models import StudyEvent, Subject, Task, TeachAttempt, Topic
-from .services import freshness, garden_state, get_stage, record_event, today_plan
+from .models import Exam, StudyEvent, Subject, Task, TeachAttempt, Topic
+from .services import (
+    exam_readiness,
+    freshness,
+    garden_state,
+    get_stage,
+    last_check_score,
+    record_event,
+    stage,
+    today_plan,
+    tonight_plan,
+    topic_evidence,
+    topic_readiness,
+)
 
 
 def _json_body(request):
@@ -78,7 +90,8 @@ def _serialize_topics(user):
             'strength': round(t.strength, 2),
             'freshness': round(f, 3),
             'fresh': round(f, 3),
-            'stage': get_stage(f),
+            'stage': stage(t),
+            'evidence': topic_evidence(t),
             'last_reviewed': t.last_reviewed.isoformat(),
         })
     return items
@@ -309,7 +322,8 @@ def api_subjects(request):
                 'strength': round(t.strength, 2),
                 'freshness': round(f, 3),
                 'fresh': round(f, 3),
-                'stage': get_stage(f),
+                'stage': stage(t),
+            'evidence': topic_evidence(t),
                 'last_reviewed': t.last_reviewed.isoformat(),
             })
         result.append({
@@ -417,7 +431,7 @@ def api_focus(request):
     except (ValueError, TypeError):
         seconds = 0
     minutes = max(1, round(seconds / 60)) if seconds > 0 else 0
-    event = record_event(request.user, topic, kind='focus', minutes=minutes)
+    event = record_event(request.user, 'focus', topic=topic, minutes=minutes)
     return JsonResponse({
         'event_id': event.id,
         'topic_id': topic.id,
@@ -442,6 +456,7 @@ def api_teach(request):
         return JsonResponse({'error': 'Write a short explanation before sending to Bleep.'}, status=400)
 
     topic = get_object_or_404(Topic, pk=topic_id, subject__user=request.user)
+    old_stage = stage(topic)
     result = ask_bleep(topic, student_text)
     TeachAttempt.objects.create(
         topic=topic,
@@ -449,7 +464,8 @@ def api_teach(request):
         score=result['score'],
         missed=', '.join(result['missed']),
     )
-    record_event(request.user, topic, kind='teach', score=result['score'])
+    record_event(request.user, 'check', topic=topic, score=result['score'])
+    new_stage = stage(topic)
 
     return JsonResponse({
         'topic_id': topic.id,
@@ -457,6 +473,8 @@ def api_teach(request):
         'student_text': student_text,
         'result': result,
         'pop_id': topic.id,
+        'old_stage': old_stage,
+        'new_stage': new_stage,
         'garden': garden_state(request.user),
     })
 
@@ -594,3 +612,60 @@ def api_export(request):
     response = HttpResponse(json.dumps(payload, indent=2), content_type='application/json')
     response['Content-Disposition'] = f'attachment; filename="sproutly-backup-{date.today()}.json"'
     return response
+
+
+# ---------------------------------------------------------------------------
+# Exam Readiness & Tonight Plan
+# ---------------------------------------------------------------------------
+
+@require_GET
+def api_readiness(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+
+    today = timezone.localdate()
+    exams_qs = (
+        Exam.objects.filter(user=request.user)
+        .select_related('subject')
+        .prefetch_related('topics')
+        .order_by('date', 'name')
+    )
+    exams = []
+    for exam in exams_qs:
+        topics_list = [
+            {
+                'id': t.id,
+                'name': t.name,
+                'readiness': round(topic_readiness(t), 3),
+                'checked': last_check_score(t) is not None,
+            }
+            for t in exam.topics.all()
+        ]
+        exams.append({
+            'id': exam.id,
+            'name': exam.name,
+            'subject': exam.subject.name,
+            'date': exam.date.isoformat(),
+            'days_left': (exam.date - today).days,
+            'readiness': round(exam_readiness(exam), 3),
+            'topics': topics_list,
+        })
+
+    return JsonResponse({'exams': exams})
+
+
+@require_GET
+def api_tonight(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+
+    try:
+        minutes = int(request.GET.get('minutes', 60))
+    except (TypeError, ValueError):
+        minutes = 60
+    if minutes not in (30, 60, 90):
+        minutes = 60
+
+    return JsonResponse(tonight_plan(request.user, minutes=minutes))
