@@ -24,6 +24,35 @@ function getViewFromLocation() {
 }
 
 /* Custom Sproutly seedling mark matching user's uploaded icon */
+const TUTORIAL_KEY_PREFIX = 'sproutly_tutorial_seen_v1:'
+
+const TUTORIAL_STEPS = [
+  {
+    badge: 'Step 1 of 4',
+    title: 'Welcome to Sproutly',
+    body: 'Every topic you study lives as a plant in your isometric memory garden. Freshly reviewed topics stand tall as lush trees; fading ones droop so you instantly see what needs attention.',
+    hint: 'Tip: Click any plant on Today or Garden to inspect its freshness and stage.',
+  },
+  {
+    badge: 'Step 2 of 4',
+    title: 'Plant your subjects & topics',
+    body: 'Head to Subjects to add your classes and topics with a few comma-separated keywords — or click "Load starter garden" on Today to try sample topics right away.',
+    hint: 'Each topic gets its own plant inside your garden.',
+  },
+  {
+    badge: 'Step 3 of 4',
+    title: 'Focus & Teach Bleep',
+    body: 'Run a Focus block to build momentum (it auto-pauses if you switch tabs). Then open Teach Bleep and explain a topic in your own words — Bleep gives you a live AI score, missed concepts, and a follow-up question.',
+    hint: 'Explaining out loud boosts long-term recall faster than re-reading.',
+  },
+  {
+    badge: 'Step 4 of 4',
+    title: 'Keep your garden thriving',
+    body: 'Your Today dashboard ranks overdue tasks, weak topics, and upcoming exams in one priority queue. Spend a few minutes each day tending the top item and watch your plants bloom and bear fruit.',
+    hint: 'You can replay this tour anytime from the Tour link in the footer.',
+  },
+]
+
 const COOKIE_CONSENT_KEY = 'sproutly_cookie_consent_v1'
 
 function readCookieConsent() {
@@ -284,6 +313,76 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
           </button>
         </div>
       )}
+
+      {showTutorial && user && (
+        <div
+          className="tutorial-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tutorial-modal-title"
+          onClick={dismissTutorial}
+        >
+          <div className="tutorial-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="spread-row" style={{ marginBottom: '0.85rem' }}>
+              <span className="tutorial-step-pill">{TUTORIAL_STEPS[tutorialStep].badge}</span>
+              <button type="button" className="footer-legal-btn tutorial-skip-btn" onClick={dismissTutorial}>
+                Skip tour
+              </button>
+            </div>
+
+            <div key={tutorialStep} className="tutorial-step-content">
+              <h2 id="tutorial-modal-title" className="tutorial-title">
+                {TUTORIAL_STEPS[tutorialStep].title}
+              </h2>
+              <p className="tutorial-body">
+                {TUTORIAL_STEPS[tutorialStep].body}
+              </p>
+              <div className="tutorial-hint">
+                {TUTORIAL_STEPS[tutorialStep].hint}
+              </div>
+            </div>
+
+            <div className="tutorial-footer">
+              <div className="tutorial-dots" aria-hidden="true">
+                {TUTORIAL_STEPS.map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`tutorial-dot ${idx === tutorialStep ? 'active' : ''}`}
+                  />
+                ))}
+              </div>
+              <div className="action-row">
+                {tutorialStep > 0 && (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => setTutorialStep((s) => Math.max(0, s - 1))}
+                  >
+                    Back
+                  </button>
+                )}
+                {tutorialStep < TUTORIAL_STEPS.length - 1 ? (
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => setTutorialStep((s) => s + 1)}
+                  >
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={dismissTutorial}
+                  >
+                    Start studying
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -295,6 +394,8 @@ export default function App() {
   const [authMode, setAuthMode] = useState('login')
   const [cookieConsent, setCookieConsent] = useState(() => readCookieConsent())
   const [showCookieModal, setShowCookieModal] = useState(false)
+  const [showTutorial, setShowTutorial] = useState(false)
+  const [tutorialStep, setTutorialStep] = useState(0)
   const [cookieDraft, setCookieDraft] = useState(() => ({
     preferences: readCookieConsent()?.preferences ?? true,
     analytics: readCookieConsent()?.analytics ?? false,
@@ -597,6 +698,38 @@ export default function App() {
     setShowCookieModal(false)
   }
 
+  useEffect(() => {
+    if (!user?.id) {
+      setShowTutorial(false)
+      return
+    }
+    try {
+      const seen = window.localStorage.getItem(`${TUTORIAL_KEY_PREFIX}${user.id}`)
+      if (!seen) {
+        setTutorialStep(0)
+        setShowTutorial(true)
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [user?.id])
+
+  function dismissTutorial() {
+    if (user?.id) {
+      try {
+        window.localStorage.setItem(`${TUTORIAL_KEY_PREFIX}${user.id}`, '1')
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setShowTutorial(false)
+  }
+
+  function openTutorial() {
+    setTutorialStep(0)
+    setShowTutorial(true)
+  }
+
   function openCookieSettings() {
     setCookieDraft({
       preferences: cookieConsent?.preferences ?? true,
@@ -784,29 +917,11 @@ export default function App() {
             </nav>
           )}
 
-          <div className="header-utility">
-            {user ? (
+          {user && (
+            <div className="header-utility">
               <AvatarMenu user={user} onNavigate={navigate} onLogout={handleLogout} />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="nav-anchor"
-                  style={{ background: 'none', cursor: 'pointer' }}
-                  onClick={() => setAuthMode('login')}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  className="btn-accent btn-sm"
-                  onClick={() => setAuthMode('register')}
-                >
-                  Create account
-                </button>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -1949,6 +2064,11 @@ export default function App() {
               <button type="button" className="footer-legal-btn" onClick={openCookieSettings}>
                 Cookie settings
               </button>
+              {user && (
+                <button type="button" className="footer-legal-btn" onClick={openTutorial}>
+                  Tour
+                </button>
+              )}
             </div>
             <span>
               Made by{' '}

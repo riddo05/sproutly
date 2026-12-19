@@ -4194,3 +4194,195 @@ html {
     justify-content: center;
   }
 }
+
+/* =====================================================================
+   v33 FLOATING MASCOT, BOTTOM-LEFT COOKIE POPOUT & FIRST-RUN TUTORIAL
+   ===================================================================== */
+
+/* Floating meditation levitation + breathing ground shadow */
+@keyframes mascotFloatAir {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-13px);
+  }
+}
+
+@keyframes mascotShadowBreath {
+  0%, 100% {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateX(-50%) scaleX(0.74);
+    opacity: 0.42;
+  }
+}
+
+.site-shell.is-auth .auth-mascot {
+  animation: mascotFloatAir 3.8s ease-in-out infinite !important;
+  will-change: transform;
+}
+
+.site-shell.is-auth .auth-mascot-shadow {
+  animation: mascotShadowBreath 3.8s ease-in-out infinite !important;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-shell.is-auth .auth-mascot,
+  .site-shell.is-auth .auth-mascot-shadow {
+    animation: none !important;
+  }
+}
+
+/* Cookie banner pops out from bottom-left */
+@keyframes cookiePopInLeft {
+  0% {
+    opacity: 0;
+    transform: translate(-14px, 24px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+.cookie-banner {
+  left: max(1.15rem, env(safe-area-inset-left)) !important;
+  right: auto !important;
+  bottom: max(1.15rem, env(safe-area-inset-bottom)) !important;
+  transform: none !important;
+  width: min(390px, calc(100% - 2.3rem)) !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 0.75rem !important;
+  padding: 1rem 1.1rem !important;
+  animation: cookiePopInLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.cookie-banner-copy {
+  flex: none !important;
+  width: 100%;
+}
+
+.cookie-banner-actions {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* Clean first-login tutorial modal */
+.tutorial-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 20, 16, 0.56);
+  backdrop-filter: blur(7px);
+}
+
+.tutorial-modal {
+  width: min(470px, 100%);
+  padding: 1.5rem 1.55rem 1.35rem;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #151916;
+  border: 1px solid rgba(15, 20, 16, 0.1);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.25);
+  animation: cookiePopInLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tutorial-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.7rem;
+  border-radius: 999px;
+  background: #0f1410;
+  color: #b6f263;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tutorial-skip-btn {
+  color: #5b665d !important;
+  font-size: 0.8rem !important;
+}
+
+.tutorial-skip-btn:hover {
+  color: #0f1410 !important;
+}
+
+.tutorial-step-content {
+  margin-bottom: 1.35rem;
+  animation: tutorialFadeSlide 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tutorialFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tutorial-title {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.25rem, 1.05rem + 0.6vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0f1410;
+}
+
+.tutorial-body {
+  margin: 0 0 0.85rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #3a463c;
+}
+
+.tutorial-hint {
+  padding: 0.68rem 0.85rem;
+  border-radius: 12px;
+  background: #f4fbe8;
+  border: 1px solid rgba(117, 179, 62, 0.32);
+  color: #097739;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.tutorial-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(15, 20, 16, 0.08);
+}
+
+.tutorial-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tutorial-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 20, 16, 0.16);
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+.tutorial-dot.active {
+  width: 22px;
+  background: #097739;
+}
