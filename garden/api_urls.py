@@ -25,6 +25,7 @@ urlpatterns = [
     path('progress/', api.api_progress, name='api_progress'),
     re_path(r'^readiness/?$', api.api_readiness, name='api_readiness'),
     re_path(r'^tonight/?$', api.api_tonight, name='api_tonight'),
+    re_path(r'^ranking/?$', api.api_ranking, name='api_ranking'),
 
     path('profile/', api.api_profile, name='api_profile'),
     path('settings/', api.api_settings, name='api_settings'),

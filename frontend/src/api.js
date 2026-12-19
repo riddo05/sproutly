@@ -68,6 +68,7 @@ export const api = {
   logFocus: (payload) => apiRequest('/focus/', { method: 'POST', body: payload }),
   teach: (payload) => apiRequest('/teach/', { method: 'POST', body: payload }),
   progress: () => apiRequest('/progress/'),
+  ranking: (period = 'weekly') => apiRequest(`/ranking/?period=${encodeURIComponent(period)}`),
 
   updateProfile: (payload) => apiRequest('/profile/', { method: 'POST', body: payload }),
   updateSettings: (payload) => apiRequest('/settings/', { method: 'POST', body: payload }),

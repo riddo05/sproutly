@@ -7,15 +7,18 @@ const ALL_ROUTES = [
   { id: 'garden', path: '/garden', label: 'Garden' },
   { id: 'focus', path: '/focus', label: 'Focus' },
   { id: 'teach', path: '/teach', label: 'Teach' },
-  { id: 'progress', path: '/progress', label: 'Progress' },
-  { id: 'subjects', path: '/subjects', label: 'Subjects' },
-  { id: 'work', path: '/work', label: 'My work' },
+  { id: 'work', path: '/work', label: 'Study Hub' },
+  { id: 'ranking', path: '/ranking', label: 'Ranking' },
   { id: 'settings', path: '/settings', label: 'Settings' },
 ]
 
-const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work']
+const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work', 'ranking']
 
-const PATH_TO_VIEW = Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id]))
+const PATH_TO_VIEW = {
+  ...Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id])),
+  '/progress': 'work',
+  '/subjects': 'work',
+}
 const VIEW_TO_PATH = Object.fromEntries(ALL_ROUTES.map((item) => [item.id, item.path]))
 
 function getViewFromLocation() {
@@ -30,7 +33,7 @@ const TUTORIAL_STEPS = [
   {
     selector: '.primary-nav, .header-nav, nav[aria-label="Primary navigation"]',
     title: 'Navigation bar',
-    body: 'Jump between Today, Garden, Focus, Teach Bleep, My work, Subjects, and Progress from here.',
+    body: 'Jump between Today, Garden, Focus, Teach Bleep, and your Study Hub (tasks, progress, and subjects) from here.',
   },
   {
     selector: '.kpi-strip',
@@ -60,9 +63,154 @@ const TUTORIAL_STEPS = [
   {
     selector: '.dashboard-quick-nav',
     title: 'Quick access',
-    body: 'Open My work, Progress, or Subjects in one click. You can replay this tour anytime from the Tour link in the footer.',
+    body: 'Open your Study Hub (tasks, progress, and subjects in one place) in one click. You can replay this tour anytime from the Tour link in the footer.',
   },
 ]
+
+function TopicPicker({ topics, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const wrapRef = useRef(null)
+  const searchRef = useRef(null)
+
+  const selected = topics.find((t) => String(t.id) === String(value)) || topics[0] || null
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? topics.filter((t) =>
+        `${t.name} ${t.subject_name} ${t.keywords || ''}`.toLowerCase().includes(q)
+      )
+    : topics
+
+  useEffect(() => {
+    if (!open) return
+    searchRef.current?.focus()
+    function handleOutside(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [open])
+
+  const dotFor = (fresh) => (fresh > 0.6 ? '#1f7a49' : fresh > 0.3 ? '#b57900' : '#b42318')
+
+  return (
+    <div className="topic-picker" ref={wrapRef}>
+      <button
+        type="button"
+        id="focus-topic"
+        className="topic-picker-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {selected ? (
+          <span className="topic-picker-main">
+            <span className="topic-dot" style={{ background: dotFor(selected.freshness ?? 0) }} />
+            <span style={{ minWidth: 0 }}>
+              <span className="topic-picker-title" style={{ display: 'block' }}>{selected.name}</span>
+              <span className="topic-picker-sub" style={{ display: 'block' }}>
+                {selected.subject_name} · {selected.stage}
+              </span>
+            </span>
+          </span>
+        ) : (
+          <span className="topic-picker-sub">Select a topic</span>
+        )}
+        <span className="topic-picker-right">
+          {selected && (
+            <span className="status-badge tabular">
+              {Math.round((selected.freshness ?? 0) * 100)}%
+            </span>
+          )}
+          <span aria-hidden="true" style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+            {open ? '▲' : '▼'}
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="topic-picker-menu" role="listbox" aria-label="Choose a topic">
+          <div className="topic-search-wrap">
+            <span className="topic-search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </span>
+            <input
+              ref={searchRef}
+              type="text"
+              className="topic-search-input"
+              placeholder="Search topic, subject, or keyword..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="topic-search-clear"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {filtered.length ? (
+            <ul className="topic-picker-list">
+              {filtered.map((t) => {
+                const isSelected = selected && String(t.id) === String(selected.id)
+                const pct = Math.round((t.freshness ?? 0) * 100)
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`topic-picker-option ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        onChange(String(t.id))
+                        setOpen(false)
+                        setQuery('')
+                      }}
+                    >
+                      <span className="topic-picker-main">
+                        <span className="topic-dot" style={{ background: dotFor(t.freshness ?? 0) }} />
+                        <span>
+                          <span className="topic-picker-title" style={{ display: 'block', fontSize: '0.88rem' }}>
+                            {t.name}
+                          </span>
+                          <span className="topic-picker-sub" style={{ display: 'block' }}>
+                            {t.subject_name} · {t.stage}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="status-badge tabular">{pct}%</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="record-meta" style={{ padding: '0.5rem 0.6rem' }}>
+              No matching topics found.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
   const [rect, setRect] = useState(null)
@@ -480,17 +628,9 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
             type="button"
             role="menuitem"
             className="avatar-menu-item"
-            onClick={() => { setOpen(false); onNavigate('progress') }}
+            onClick={() => { setOpen(false); onNavigate('work') }}
           >
-            <span>Progress</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="avatar-menu-item"
-            onClick={() => { setOpen(false); onNavigate('subjects') }}
-          >
-            <span>Subjects</span>
+            <span>Study Hub</span>
           </button>
           <button
             type="button"
@@ -535,6 +675,8 @@ export default function App() {
   const [subjectsData, setSubjectsData] = useState({ subjects: [], topics: [] })
   const [tasks, setTasks] = useState([])
   const [progressData, setProgressData] = useState(null)
+  const [rankingPeriod, setRankingPeriod] = useState('weekly')
+  const [rankingData, setRankingData] = useState(null)
 
   const [selectedTopicId, setSelectedTopicId] = useState('')
   const [twoMinCheck, setTwoMinCheck] = useState(false)
@@ -557,6 +699,7 @@ export default function App() {
 
   const [teachText, setTeachText] = useState('')
   const [teachResult, setTeachResult] = useState(null)
+  const [teachHistory, setTeachHistory] = useState([])
   const [teachBusy, setTeachBusy] = useState(false)
 
   const [profileForm, setProfileForm] = useState({
@@ -668,16 +811,18 @@ export default function App() {
   }, [])
 
   const loadAllData = useCallback(async () => {
-    const [dash, subj, tsk, prog] = await Promise.all([
+    const [dash, subj, tsk, prog, rank] = await Promise.all([
       api.dashboard(),
       api.subjects(),
       api.tasks(),
       api.progress(),
+      api.ranking(rankingPeriod),
     ])
     setDashboard(dash)
     setSubjectsData(subj)
     setTasks(tsk.tasks || [])
     setProgressData(prog)
+    setRankingData(rank)
     // Functional updates keep this callback's identity stable. Reading
     // selectedTopicId / topicForm.subject_id from the closure made it change
     // whenever the user picked a topic, which re-fired the load effect below
@@ -690,7 +835,17 @@ export default function App() {
         prev.subject_id ? prev : { ...prev, subject_id: String(subj.subjects[0].id) },
       )
     }
-  }, [])
+  }, [rankingPeriod])
+
+  async function handleRankingPeriodChange(period) {
+    setRankingPeriod(period)
+    try {
+      const rank = await api.ranking(period)
+      setRankingData(rank)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
 
   useEffect(() => {
     let mounted = true
@@ -756,6 +911,8 @@ export default function App() {
     setSelectedTopicId(String(topicId))
     setTwoMinCheck(isCheck)
     setTeachResult(null)
+    setTeachHistory([])
+    setTeachText('')
     navigate('teach')
   }
 
@@ -942,20 +1099,22 @@ export default function App() {
   }
 
   async function handleTeachSubmit(e) {
-    e.preventDefault()
+    e?.preventDefault()
     const topicId = selectedTopicId || subjectsData.topics?.[0]?.id
-    if (!topicId || !teachText.trim()) return
+    const trimmed = teachText.trim()
+    if (!topicId || !trimmed || teachBusy) return
     setTeachBusy(true)
     try {
-      const res = await api.teach({ topic_id: Number(topicId), student_text: teachText })
+      const res = await api.teach({ topic_id: Number(topicId), student_text: trimmed })
       setTeachResult(res)
+      setTeachHistory((prev) => [...prev, { studentText: trimmed, res }])
+      setTeachText('')
       setPopId(res.pop_id)
       if (res.old_stage && res.new_stage && res.old_stage !== res.new_stage) {
         setStageTransition({ topicId: res.topic_id, fromStage: res.old_stage, toStage: res.new_stage })
         setTimeout(() => setStageTransition(null), 1800)
       }
       await loadAllData()
-      navigate('garden')
     } catch (err) {
       showFlash(err.message, 'error')
     } finally {
@@ -1436,8 +1595,8 @@ export default function App() {
                       <section className="panel stack-sm" aria-label="Garden journal">
                         <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
                           <h3 className="panel-title">Garden journal</h3>
-                          <a href="/progress" className="inline-link" style={{ fontSize: '0.82rem' }} onClick={(e) => handleNavClick(e, 'progress')}>
-                            Progress
+                          <a href="/work" className="inline-link" style={{ fontSize: '0.82rem' }} onClick={(e) => handleNavClick(e, 'work')}>
+                            Study Hub
                           </a>
                         </div>
                         {dashboard?.garden?.journal?.length ? (
@@ -1457,15 +1616,7 @@ export default function App() {
                         <h3 className="panel-title">Quick access</h3>
                         <div className="dashboard-quick-links">
                           <a href="/work" className="dashboard-quick-link" onClick={(e) => handleNavClick(e, 'work')}>
-                            <span>My work</span>
-                            <span aria-hidden="true">→</span>
-                          </a>
-                          <a href="/progress" className="dashboard-quick-link" onClick={(e) => handleNavClick(e, 'progress')}>
-                            <span>Progress</span>
-                            <span aria-hidden="true">→</span>
-                          </a>
-                          <a href="/subjects" className="dashboard-quick-link" onClick={(e) => handleNavClick(e, 'subjects')}>
-                            <span>Subjects</span>
+                            <span>Study Hub (Tasks, Progress &amp; Subjects)</span>
                             <span aria-hidden="true">→</span>
                           </a>
                         </div>
@@ -1523,18 +1674,14 @@ export default function App() {
                     <section className="panel stack-md" aria-label="Focus session controls">
                       <div className="field">
                         <label htmlFor="focus-topic">Topic</label>
-                        <select
-                          id="focus-topic"
-                          className="form-control"
+                        <TopicPicker
+                          topics={subjectsData.topics}
                           value={selectedTopicId}
-                          onChange={(e) => setSelectedTopicId(e.target.value)}
-                        >
-                          {subjectsData.topics.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.subject_name} — {t.name}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setSelectedTopicId}
+                        />
+                        <p className="record-meta" style={{ marginTop: '0.35rem' }}>
+                          Focus credit is capped at 25 min/topic/day.
+                        </p>
                       </div>
 
                       <div className="timer-face" data-running={timerRunning ? 'true' : 'false'} aria-live="off">
@@ -1574,397 +1721,617 @@ export default function App() {
                 </div>
               )}
 
-              {view === 'teach' && (
-                <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }} className="stack-md">
+              {view === 'teach' && (() => {
+                const activeTopic =
+                  subjectsData.topics?.find((t) => String(t.id) === String(selectedTopicId)) ||
+                  subjectsData.topics?.[0] ||
+                  null
+                const keywordHints = (activeTopic?.keywords || '')
+                  .split(',')
+                  .map((k) => k.trim())
+                  .filter(Boolean)
+                  .slice(0, 5)
+
+                return (
+                  <div style={{ maxWidth: '720px', margin: '0 auto', width: '100%' }} className="stack-md">
+                    <div className="page-header spread-row">
+                      <div>
+                        <h1 className="page-title">
+                          {twoMinCheck ? 'Two-minute teach check' : 'Teach Bleep'}
+                        </h1>
+                        <p className="page-lead">
+                          Explain the topic like you are teaching a friend — Bleep checks what you covered and waters your plant.
+                        </p>
+                      </div>
+                      <a href="/garden" className="btn-secondary btn-sm" onClick={(e) => handleNavClick(e, 'garden')}>
+                        Back to garden
+                      </a>
+                    </div>
+
+                    {subjectsData.topics?.length ? (
+                      <section className="chat-shell" aria-label="Study buddy chat with Bleep">
+                        <div className="chat-topbar">
+                          <div className="chat-buddy">
+                            <span className="chat-avatar">
+                              <img src="/meditating-sprout.png" alt="Bleep" />
+                            </span>
+                            <div>
+                              <p className="record-title" style={{ margin: 0 }}>Bleep · Study Buddy</p>
+                              <p className="record-meta" style={{ margin: 0 }}>
+                                {teachBusy ? 'Thinking…' : 'Ready to learn from you'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div style={{ minWidth: '250px', flex: '1 1 260px', maxWidth: '340px' }}>
+                            <TopicPicker
+                              topics={subjectsData.topics}
+                              value={selectedTopicId}
+                              onChange={(id) => {
+                                setSelectedTopicId(id)
+                                setTeachHistory([])
+                                setTeachResult(null)
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="chat-messages">
+                          <div className="chat-row bleep">
+                            <span className="record-meta">Bleep</span>
+                            <div className="chat-bubble">
+                              <p style={{ margin: 0 }}>
+                                Hey! Teach me <strong>{activeTopic?.name}</strong> in your own words.
+                                Even 2–3 simple sentences helps your plant grow!
+                              </p>
+                              {keywordHints.length > 0 && (
+                                <div style={{ marginTop: '0.55rem' }}>
+                                  <span className="record-meta" style={{ display: 'block', marginBottom: '0.25rem' }}>
+                                    Tap a hint to add it to your message:
+                                  </span>
+                                  <div className="chat-chips">
+                                    {keywordHints.map((kw) => (
+                                      <button
+                                        key={kw}
+                                        type="button"
+                                        className="chat-chip"
+                                        onClick={() =>
+                                          setTeachText((prev) =>
+                                            prev.trim() ? `${prev.trim()} ${kw}` : `${kw}: `
+                                          )
+                                        }
+                                      >
+                                        + {kw}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {teachHistory.map((turn, idx) => (
+                            <div key={idx} className="stack-sm">
+                              <div className="chat-row user">
+                                <span className="record-meta">You</span>
+                                <div className="chat-bubble">
+                                  <p style={{ margin: 0 }}>{turn.studentText}</p>
+                                </div>
+                              </div>
+
+                              <div className="chat-row bleep">
+                                <span className="record-meta">Bleep</span>
+                                <div className="chat-bubble stack-sm">
+                                  <div className="spread-row" style={{ gap: '0.5rem' }}>
+                                    <span className="status-badge healthy tabular">
+                                      Score: {turn.res.result.score}/100
+                                    </span>
+                                    <span className={`status-badge ${turn.res.result.mode === 'live' ? 'healthy' : 'info'}`}>
+                                      {turn.res.result.mode === 'live' ? 'Live AI' : 'Rules mode'}
+                                    </span>
+                                  </div>
+
+                                  <p style={{ margin: 0 }}>{turn.res.result.reply}</p>
+
+                                  {turn.res.result.missed?.length ? (
+                                    <div>
+                                      <span className="record-meta" style={{ display: 'block' }}>
+                                        Missed ideas (tap to add in your next reply):
+                                      </span>
+                                      <div className="chat-chips">
+                                        {turn.res.result.missed.map((idea) => (
+                                          <button
+                                            key={idea}
+                                            type="button"
+                                            className="chat-chip"
+                                            onClick={() =>
+                                              setTeachText((prev) =>
+                                                prev.trim() ? `${prev.trim()} ${idea}` : `${idea} works by `
+                                              )
+                                            }
+                                          >
+                                            + {idea}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <p className="record-meta" style={{ margin: 0, color: '#1f6b43', fontWeight: 600 }}>
+                                      You covered every key idea!
+                                    </p>
+                                  )}
+
+                                  <p className="record-meta" style={{ margin: 0, fontSize: '0.75rem' }}>
+                                    AI can make mistakes - check important facts with your textbook or teacher.
+                                  </p>
+
+                                  <div>
+                                    <a
+                                      href="/garden"
+                                      className="btn-accent btn-sm"
+                                      onClick={(e) => handleNavClick(e, 'garden')}
+                                    >
+                                      See plant recovery in Garden →
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <form className="chat-composer" onSubmit={handleTeachSubmit}>
+                          <textarea
+                            id="teach-text"
+                            rows={2}
+                            required
+                            placeholder={`Explain ${activeTopic?.name || 'this topic'} to Bleep... (Enter to send)`}
+                            value={teachText}
+                            onChange={(e) => setTeachText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                handleTeachSubmit()
+                              }
+                            }}
+                          />
+                          <button type="submit" className="btn-primary" disabled={teachBusy || !teachText.trim()}>
+                            <ChatIcon />
+                            <span>{teachBusy ? 'Checking…' : 'Send'}</span>
+                          </button>
+                        </form>
+                      </section>
+                    ) : (
+                      <section className="panel stack-sm">
+                        <p className="record-meta">No topics yet.</p>
+                        <div>
+                          <a href="/work" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'work')}>
+                            Go to Study Hub
+                          </a>
+                        </div>
+                      </section>
+                    )}
+                  </div>
+                )
+              })()}
+
+              {view === 'work' && (
+                <div className="stack-lg">
                   <div className="page-header">
                     <div>
-                      <h1 className="page-title">
-                        {twoMinCheck ? 'Two-minute teach check' : 'Teach Bleep'}
-                      </h1>
+                      <h1 className="page-title">Study Hub</h1>
                       <p className="page-lead">
-                        Explain a topic in your own words to water its plant.
+                        Your tasks, recall progress, and subjects in one place. Add topics to plant seeds,
+                        finish tasks to clear weeds, and review low-freshness topics before you forget them.
                       </p>
                     </div>
                   </div>
 
-                  {subjectsData.topics?.length ? (
-                    <>
-                      <form className="panel form-stack" onSubmit={handleTeachSubmit}>
-                        <div className="field">
-                          <label htmlFor="teach-topic">Topic</label>
-                          <select
-                            id="teach-topic"
-                            className="form-control"
-                            value={selectedTopicId}
-                            onChange={(e) => setSelectedTopicId(e.target.value)}
-                          >
-                            {subjectsData.topics.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.subject_name} — {t.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="field">
-                          <label htmlFor="teach-text">Your explanation</label>
-                          <textarea
-                            id="teach-text"
-                            rows={4}
-                            required
-                            className="form-control"
-                            placeholder="Walk Bleep through how this concept works."
-                            value={teachText}
-                            onChange={(e) => setTeachText(e.target.value)}
-                          />
-                        </div>
-
-                        <div className="action-row">
-                          <button type="submit" className="btn-primary" disabled={teachBusy}>
-                            <ChatIcon />
-                            <span>{teachBusy ? 'Checking…' : 'Send to Bleep'}</span>
-                          </button>
-                          <a href="/garden" className="btn-secondary" onClick={(e) => handleNavClick(e, 'garden')}>
-                            Back to garden
-                          </a>
-                        </div>
-                      </form>
-
-                      {teachResult && (
-                        <section className="panel stack-sm" aria-labelledby="feedback-heading">
-                          <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
-                            <h2 id="feedback-heading" className="section-heading tabular">
-                              Score: {teachResult.result.score}/100
-                            </h2>
-                            <span className={`status-badge ${teachResult.result.mode === 'live' ? 'healthy' : 'info'}`}>
-                              {teachResult.result.mode === 'live' ? 'Live AI' : 'Rules mode'}
-                            </span>
-                          </div>
-
-                          <div className="dialogue-entry">
-                            <p className="dialogue-speaker">You</p>
-                            <p style={{ margin: 0 }}>{teachResult.student_text}</p>
-                          </div>
-
-                          <div className="dialogue-entry bleep">
-                            <p className="dialogue-speaker">Bleep</p>
-                            <p style={{ margin: 0 }}>{teachResult.result.reply}</p>
-                          </div>
-
-                          <p style={{ margin: 0, fontSize: '0.9rem' }}>
-                            <strong>Missed ideas:</strong>{' '}
-                            {teachResult.result.missed?.length
-                              ? teachResult.result.missed.join(', ')
-                              : 'None. You covered every keyword.'}
-                          </p>
-
-                          <p className="field-hint">
-                            AI feedback can contain mistakes. Verify key facts with your notes.
-                          </p>
-
-                          <div>
-                            <a href="/garden" className="btn-accent btn-sm" onClick={(e) => handleNavClick(e, 'garden')}>
-                              View plant recovery
-                            </a>
-                          </div>
-                        </section>
-                      )}
-                    </>
-                  ) : (
-                    <section className="panel stack-sm">
-                      <p className="record-meta">No topics yet.</p>
-                      <div>
-                        <a href="/subjects" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'subjects')}>
-                          Go to subjects
-                        </a>
-                      </div>
-                    </section>
-                  )}
-                </div>
-              )}
-
-              {view === 'progress' && (
-                <div className="stack-md">
-                  <div className="page-header">
-                    <div>
-                      <h1 className="page-title">Progress</h1>
-                      <p className="page-lead">Recall stats and topics needing review soon.</p>
-                    </div>
-                  </div>
-
-                  <dl className="metric-grid">
-                    <div className="metric-card accent">
-                      <dt>Average freshness</dt>
-                      <dd>{progressData?.avg_freshness_pct ?? 0}%</dd>
-                    </div>
-                    <div className="metric-card">
-                      <dt>Tasks done</dt>
-                      <dd>
-                        {progressData?.tasks_done ?? 0} / {progressData?.tasks_total ?? 0}
-                      </dd>
-                    </div>
-                    <div className="metric-card">
-                      <dt>Teach attempts</dt>
-                      <dd>{progressData?.teach_attempts_count ?? 0}</dd>
-                    </div>
-                    <div className="metric-card">
-                      <dt>Best score avg</dt>
-                      <dd>{progressData?.has_attempts ? `${progressData.avg_best_score}%` : '—'}</dd>
-                    </div>
-                  </dl>
-
-                  <section className="panel stack-sm" aria-labelledby="weak-plants-heading">
+                  {/* 1. Progress & Recall Snapshot */}
+                  <section className="stack-md" aria-labelledby="hub-progress-heading">
                     <div className="panel-header" style={{ marginBottom: 0 }}>
-                      <h2 id="weak-plants-heading" className="section-heading">
-                        Under 50% freshness
+                      <h2 id="hub-progress-heading" className="section-heading">
+                        1. Recall &amp; Progress
                       </h2>
                     </div>
 
-                    {progressData?.weak_plants?.length ? (
-                      <ul className="record-list">
-                        {progressData.weak_plants.map((plant) => (
-                          <li key={plant.id} className="spread-row">
-                            <div>
-                              <p className="record-title">{plant.name}</p>
-                              <p className="record-meta">{plant.subject}</p>
-                            </div>
-                            <div className="action-row">
-                              <span className="status-badge warn tabular">{plant.freshness_pct}%</span>
-                              <button type="button" className="btn-primary btn-sm" onClick={() => openTeachForTopic(plant.id)}>
-                                Teach
-                              </button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="record-meta">All plants are at 50% freshness or higher.</p>
-                    )}
-                  </section>
-                </div>
-              )}
+                    <dl className="metric-grid">
+                      <div className="metric-card accent">
+                        <dt>Average freshness</dt>
+                        <dd>{progressData?.avg_freshness_pct ?? 0}%</dd>
+                      </div>
+                      <div className="metric-card">
+                        <dt>Tasks done</dt>
+                        <dd>
+                          {progressData?.tasks_done ?? 0} / {progressData?.tasks_total ?? 0}
+                        </dd>
+                      </div>
+                      <div className="metric-card">
+                        <dt>Teach attempts</dt>
+                        <dd>{progressData?.teach_attempts_count ?? 0}</dd>
+                      </div>
+                      <div className="metric-card">
+                        <dt>Best score avg</dt>
+                        <dd>{progressData?.has_attempts ? `${progressData.avg_best_score}%` : '—'}</dd>
+                      </div>
+                    </dl>
 
-              {view === 'subjects' && (
-                <div className="stack-md">
-                  <div className="page-header">
-                    <div>
-                      <h1 className="page-title">Subjects and topics</h1>
-                      <p className="page-lead">Manage the topics and keywords in your garden.</p>
-                    </div>
-                  </div>
+                    <section className="panel stack-sm" aria-labelledby="weak-plants-heading">
+                      <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                        <h3 id="weak-plants-heading" className="panel-title">
+                          Needs review soon (under 50% freshness)
+                        </h3>
+                        <span className="record-meta">Reviewing recovers wilting plants</span>
+                      </div>
 
-                  <div className="grid-12">
-                    <div className="span-7 stack-md">
-                      {subjectsData.subjects?.length ? (
-                        subjectsData.subjects.map((subject) => (
-                          <section key={subject.id} className="panel stack-sm">
-                            <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
-                              <h2 className="section-heading">{subject.name}</h2>
-                              {subject.exam_date && (
-                                <span className="status-badge info">Exam: {subject.exam_date}</span>
-                              )}
-                            </div>
-
-                            {subject.topics?.length ? (
-                              <ul className="record-list">
-                                {subject.topics.map((topic) => (
-                                  <li key={topic.id} className="spread-row">
-                                    <div>
-                                      <p className="record-title">{topic.name}</p>
-                                      {topic.keywords && (
-                                        <p className="record-meta">{topic.keywords}</p>
-                                      )}
-                                    </div>
-                                    <div className="action-row">
-                                      <span className="status-badge tabular">
-                                        {Math.round(topic.freshness * 100)}%
-                                      </span>
-                                      <button type="button" className="btn-secondary btn-sm" onClick={() => openTeachForTopic(topic.id)}>
-                                        Teach
-                                      </button>
-                                    </div>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="record-meta">No topics yet.</p>
-                            )}
-                          </section>
-                        ))
-                      ) : (
-                        <section className="panel">
-                          <p className="record-meta">No subjects yet. Add one on the right.</p>
-                        </section>
-                      )}
-                    </div>
-
-                    <div className="span-5 stack-md">
-                      <form className="panel form-stack" onSubmit={handleAddSubject}>
-                        <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add subject</h2>
-                        <div className="field">
-                          <label htmlFor="sub-name">Name</label>
-                          <input
-                            id="sub-name"
-                            type="text"
-                            required
-                            className="form-control"
-                            placeholder="e.g. Biology"
-                            value={subjectForm.name}
-                            onChange={(e) => setSubjectForm((p) => ({ ...p, name: e.target.value }))}
-                          />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="sub-exam">Exam date (optional)</label>
-                          <input
-                            id="sub-exam"
-                            type="date"
-                            className="form-control"
-                            value={subjectForm.exam_date}
-                            onChange={(e) => setSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
-                          />
-                        </div>
-                        <button type="submit" className="btn-primary">Add subject</button>
-                      </form>
-
-                      <form className="panel form-stack" onSubmit={handleAddTopic}>
-                        <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add topic</h2>
-                        {subjectsData.subjects?.length ? (
-                          <>
-                            <div className="field">
-                              <label htmlFor="top-sub">Subject</label>
-                              <select
-                                id="top-sub"
-                                required
-                                className="form-control"
-                                value={topicForm.subject_id}
-                                onChange={(e) => setTopicForm((p) => ({ ...p, subject_id: e.target.value }))}
-                              >
-                                {subjectsData.subjects.map((s) => (
-                                  <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="field">
-                              <label htmlFor="top-name">Topic name</label>
-                              <input
-                                id="top-name"
-                                type="text"
-                                required
-                                className="form-control"
-                                placeholder="e.g. Photosynthesis"
-                                value={topicForm.name}
-                                onChange={(e) => setTopicForm((p) => ({ ...p, name: e.target.value }))}
-                              />
-                            </div>
-                            <div className="field">
-                              <label htmlFor="top-kw">Keywords</label>
-                              <textarea
-                                id="top-kw"
-                                rows={2}
-                                className="form-control"
-                                placeholder="chloroplast, chlorophyll, sunlight"
-                                value={topicForm.keywords}
-                                onChange={(e) => setTopicForm((p) => ({ ...p, keywords: e.target.value }))}
-                              />
-                            </div>
-                            <button type="submit" className="btn-primary">Add topic</button>
-                          </>
-                        ) : (
-                          <p className="record-meta">Create a subject first.</p>
-                        )}
-                      </form>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {view === 'work' && (
-                <div className="stack-md">
-                  <div className="page-header">
-                    <div>
-                      <h1 className="page-title">My work</h1>
-                      <p className="page-lead">Overdue tasks sprout as weeds in your garden.</p>
-                    </div>
-                  </div>
-
-                  <div className="grid-12">
-                    <section className="span-7 panel stack-sm" aria-labelledby="tasks-list-heading">
-                      <h2 id="tasks-list-heading" className="section-heading panel-header" style={{ marginBottom: 0 }}>
-                        Tasks
-                      </h2>
-                      {tasks.length ? (
+                      {progressData?.weak_plants?.length ? (
                         <ul className="record-list">
-                          {tasks.map((task) => (
-                            <li key={task.id} className="spread-row">
-                              <label className="checkbox-row" style={{ flex: 1 }}>
-                                <input
-                                  type="checkbox"
-                                  checked={task.done}
-                                  onChange={() => handleToggleTask(task.id)}
-                                />
-                                <span>
-                                  <span className={`record-title ${task.done ? 'task-done' : ''}`} style={{ display: 'block' }}>
-                                    {task.title}
-                                  </span>
-                                  <span className="record-meta" style={{ display: 'block' }}>
-                                    {task.subject_name || 'General'}
-                                    {task.due_date ? ` · Due ${task.due_date}` : ''}
-                                  </span>
-                                </span>
-                              </label>
-                              {task.overdue ? (
-                                <span className="status-badge overdue">Overdue</span>
-                              ) : task.done ? (
-                                <span className="status-badge healthy">Done</span>
-                              ) : null}
+                          {progressData.weak_plants.map((plant) => (
+                            <li key={plant.id} className="spread-row">
+                              <div>
+                                <p className="record-title">{plant.name}</p>
+                                <p className="record-meta">{plant.subject}</p>
+                              </div>
+                              <div className="action-row">
+                                <span className="status-badge warn tabular">{plant.freshness_pct}%</span>
+                                <button type="button" className="btn-secondary btn-sm" onClick={() => openFocusForTopic(plant.id)}>
+                                  Focus
+                                </button>
+                                <button type="button" className="btn-primary btn-sm" onClick={() => openTeachForTopic(plant.id, true)}>
+                                  Teach
+                                </button>
+                              </div>
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <p className="record-meta">No tasks yet.</p>
+                        <p className="record-meta">All plants are at 50% freshness or higher.</p>
                       )}
                     </section>
+                  </section>
 
-                    <form className="span-5 panel form-stack" onSubmit={handleAddTask}>
-                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add task</h2>
-                      <div className="field">
-                        <label htmlFor="task-title">Title</label>
-                        <input
-                          id="task-title"
-                          type="text"
-                          required
-                          className="form-control"
-                          placeholder="e.g. Finish lab worksheet"
-                          value={taskForm.title}
-                          onChange={(e) => setTaskForm((p) => ({ ...p, title: e.target.value }))}
-                        />
+                  {/* 2. My Work (Tasks & Weeds) */}
+                  <section className="stack-md" aria-labelledby="tasks-list-heading">
+                    <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                      <h2 id="tasks-list-heading" className="section-heading">
+                        2. My Work (Tasks)
+                      </h2>
+                      <span className="record-meta">Checking off overdue tasks removes weeds from your garden</span>
+                    </div>
+
+                    <div className="grid-12">
+                      <section className="span-7 panel stack-sm">
+                        {tasks.length ? (
+                          <ul className="record-list">
+                            {tasks.map((task) => (
+                              <li key={task.id} className="spread-row">
+                                <label className="checkbox-row" style={{ flex: 1 }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={task.done}
+                                    onChange={() => handleToggleTask(task.id)}
+                                  />
+                                  <span>
+                                    <span className={`record-title ${task.done ? 'task-done' : ''}`} style={{ display: 'block' }}>
+                                      {task.title}
+                                    </span>
+                                    <span className="record-meta" style={{ display: 'block' }}>
+                                      {task.subject_name || 'General'}
+                                      {task.due_date ? ` · Due ${task.due_date}` : ''}
+                                    </span>
+                                  </span>
+                                </label>
+                                {task.overdue ? (
+                                  <span className="status-badge overdue">Overdue · Weed</span>
+                                ) : task.done ? (
+                                  <span className="status-badge healthy">Done</span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="record-meta">No tasks yet. Add your first task on the right.</p>
+                        )}
+                      </section>
+
+                      <form className="span-5 panel form-stack" onSubmit={handleAddTask}>
+                        <h3 className="panel-title panel-header" style={{ marginBottom: 0 }}>Add task</h3>
+                        <div className="field">
+                          <label htmlFor="task-title">Title</label>
+                          <input
+                            id="task-title"
+                            type="text"
+                            required
+                            className="form-control"
+                            placeholder="e.g. Finish lab worksheet"
+                            value={taskForm.title}
+                            onChange={(e) => setTaskForm((p) => ({ ...p, title: e.target.value }))}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="task-subject">Subject (optional)</label>
+                          <select
+                            id="task-subject"
+                            className="form-control"
+                            value={taskForm.subject_id}
+                            onChange={(e) => setTaskForm((p) => ({ ...p, subject_id: e.target.value }))}
+                          >
+                            <option value="">General</option>
+                            {subjectsData.subjects?.map((s) => (
+                              <option key={s.id} value={s.id}>{s.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="task-due">Due date (optional)</label>
+                          <input
+                            id="task-due"
+                            type="date"
+                            className="form-control"
+                            value={taskForm.due_date}
+                            onChange={(e) => setTaskForm((p) => ({ ...p, due_date: e.target.value }))}
+                          />
+                        </div>
+                        <button type="submit" className="btn-primary">Save task</button>
+                      </form>
+                    </div>
+                  </section>
+
+                  {/* 3. Subjects & Topics (Garden Beds) */}
+                  <section className="stack-md" aria-labelledby="hub-subjects-heading">
+                    <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                      <h2 id="hub-subjects-heading" className="section-heading">
+                        3. Subjects &amp; Topics
+                      </h2>
+                      <span className="record-meta">Each topic becomes a plant in your garden</span>
+                    </div>
+
+                    <div className="grid-12">
+                      <div className="span-7 stack-md">
+                        {subjectsData.subjects?.length ? (
+                          subjectsData.subjects.map((subject) => (
+                            <section key={subject.id} className="panel stack-sm">
+                              <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
+                                <h3 className="panel-title">{subject.name}</h3>
+                                {subject.exam_date && (
+                                  <span className="status-badge info">Exam: {subject.exam_date}</span>
+                                )}
+                              </div>
+
+                              {subject.topics?.length ? (
+                                <ul className="record-list">
+                                  {subject.topics.map((topic) => (
+                                    <li key={topic.id} className="spread-row">
+                                      <div>
+                                        <p className="record-title">{topic.name}</p>
+                                        {topic.keywords && (
+                                          <p className="record-meta">{topic.keywords}</p>
+                                        )}
+                                      </div>
+                                      <div className="action-row">
+                                        <span className="status-badge tabular">
+                                          {Math.round(topic.freshness * 100)}%
+                                        </span>
+                                        <button type="button" className="btn-secondary btn-sm" onClick={() => openFocusForTopic(topic.id)}>
+                                          Focus
+                                        </button>
+                                        <button type="button" className="btn-primary btn-sm" onClick={() => openTeachForTopic(topic.id, true)}>
+                                          Teach
+                                        </button>
+                                      </div>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="record-meta">No topics yet. Add one on the right to plant a seed.</p>
+                              )}
+                            </section>
+                          ))
+                        ) : (
+                          <section className="panel">
+                            <p className="record-meta">No subjects yet. Add one on the right.</p>
+                          </section>
+                        )}
                       </div>
-                      <div className="field">
-                        <label htmlFor="task-subject">Subject (optional)</label>
-                        <select
-                          id="task-subject"
-                          className="form-control"
-                          value={taskForm.subject_id}
-                          onChange={(e) => setTaskForm((p) => ({ ...p, subject_id: e.target.value }))}
-                        >
-                          <option value="">General</option>
-                          {subjectsData.subjects?.map((s) => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
+
+                      <div className="span-5 stack-md">
+                        <form className="panel form-stack" onSubmit={handleAddSubject}>
+                          <h3 className="panel-title panel-header" style={{ marginBottom: 0 }}>Add subject</h3>
+                          <div className="field">
+                            <label htmlFor="sub-name">Name</label>
+                            <input
+                              id="sub-name"
+                              type="text"
+                              required
+                              className="form-control"
+                              placeholder="e.g. Biology"
+                              value={subjectForm.name}
+                              onChange={(e) => setSubjectForm((p) => ({ ...p, name: e.target.value }))}
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="sub-exam">Exam date (optional)</label>
+                            <input
+                              id="sub-exam"
+                              type="date"
+                              className="form-control"
+                              value={subjectForm.exam_date}
+                              onChange={(e) => setSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
+                            />
+                          </div>
+                          <button type="submit" className="btn-primary">Add subject</button>
+                        </form>
+
+                        <form className="panel form-stack" onSubmit={handleAddTopic}>
+                          <h3 className="panel-title panel-header" style={{ marginBottom: 0 }}>Add topic</h3>
+                          {subjectsData.subjects?.length ? (
+                            <>
+                              <div className="field">
+                                <label htmlFor="top-sub">Subject</label>
+                                <select
+                                  id="top-sub"
+                                  required
+                                  className="form-control"
+                                  value={topicForm.subject_id}
+                                  onChange={(e) => setTopicForm((p) => ({ ...p, subject_id: e.target.value }))}
+                                >
+                                  {subjectsData.subjects.map((s) => (
+                                    <option key={s.id} value={s.id}>{s.name}</option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="field">
+                                <label htmlFor="top-name">Topic name</label>
+                                <input
+                                  id="top-name"
+                                  type="text"
+                                  required
+                                  className="form-control"
+                                  placeholder="e.g. Photosynthesis"
+                                  value={topicForm.name}
+                                  onChange={(e) => setTopicForm((p) => ({ ...p, name: e.target.value }))}
+                                />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="top-kw">Keywords</label>
+                                <textarea
+                                  id="top-kw"
+                                  rows={2}
+                                  className="form-control"
+                                  placeholder="chloroplast, chlorophyll, sunlight"
+                                  value={topicForm.keywords}
+                                  onChange={(e) => setTopicForm((p) => ({ ...p, keywords: e.target.value }))}
+                                />
+                              </div>
+                              <button type="submit" className="btn-primary">Add topic</button>
+                            </>
+                          ) : (
+                            <p className="record-meta">Create a subject first.</p>
+                          )}
+                        </form>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* 4. Focus Ranking (Daily / Weekly / All time) */}
+                  <section className="stack-md" aria-labelledby="hub-ranking-heading">
+                    <div className="panel-header spread-row" style={{ marginBottom: 0 }}>
+                      <div>
+                        <h2 id="hub-ranking-heading" className="section-heading">
+                          4. Student Focus Ranking
+                        </h2>
+                        <p className="record-meta" style={{ margin: 0 }}>
+                          Ranked by total focus time logged
+                          {rankingData?.current_user_rank ? ` · You are #${rankingData.current_user_rank}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="ranking-tabs" role="tablist" aria-label="Ranking period">
+                        {[
+                          { id: 'daily', label: 'Daily' },
+                          { id: 'weekly', label: 'Weekly' },
+                          { id: 'all_time', label: 'All time' },
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={rankingPeriod === tab.id}
+                            className={`ranking-tab ${rankingPeriod === tab.id ? 'active' : ''}`}
+                            onClick={() => handleRankingPeriodChange(tab.id)}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="panel stack-sm">
+                      {rankingData?.entries?.length ? (
+                        <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                          {rankingData.entries.map((entry) => (
+                            <li
+                              key={entry.username}
+                              className={`ranking-row ${entry.is_current_user ? 'me' : ''}`}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                                <span className="ranking-rank">{entry.rank}</span>
+                                <div style={{ minWidth: 0 }}>
+                                  <p className="record-title" style={{ margin: 0 }}>
+                                    {entry.display_name}
+                                    {entry.is_current_user ? ' (You)' : ''}
+                                  </p>
+                                  <p className="record-meta" style={{ margin: 0 }}>@{entry.username}</p>
+                                </div>
+                              </div>
+                              <span className="status-badge healthy tabular">{entry.minutes} min</span>
+                            </li>
                           ))}
-                        </select>
-                      </div>
-                      <div className="field">
-                        <label htmlFor="task-due">Due date (optional)</label>
-                        <input
-                          id="task-due"
-                          type="date"
-                          className="form-control"
-                          value={taskForm.due_date}
-                          onChange={(e) => setTaskForm((p) => ({ ...p, due_date: e.target.value }))}
-                        />
-                      </div>
-                      <button type="submit" className="btn-primary">Save task</button>
-                    </form>
+                        </ul>
+                      ) : (
+                        <p className="record-meta">No focus time logged yet for this period.</p>
+                      )}
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {view === 'ranking' && (
+                <div style={{ maxWidth: '720px', margin: '0 auto', width: '100%' }} className="stack-md">
+                  <div className="page-header spread-row">
+                    <div>
+                      <h1 className="page-title">Student Focus Ranking</h1>
+                      <p className="page-lead">
+                        Ranked by total focus time logged
+                        {rankingData?.current_user_rank ? ` · You are #${rankingData.current_user_rank}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="ranking-tabs" role="tablist" aria-label="Ranking period">
+                      {[
+                        { id: 'daily', label: 'Daily' },
+                        { id: 'weekly', label: 'Weekly' },
+                        { id: 'all_time', label: 'All time' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={rankingPeriod === tab.id}
+                          className={`ranking-tab ${rankingPeriod === tab.id ? 'active' : ''}`}
+                          onClick={() => handleRankingPeriodChange(tab.id)}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="panel stack-sm">
+                    {rankingData?.entries?.length ? (
+                      <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                        {rankingData.entries.map((entry) => (
+                          <li
+                            key={entry.username}
+                            className={`ranking-row ${entry.is_current_user ? 'me' : ''}`}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                              <span className="ranking-rank">{entry.rank}</span>
+                              <div style={{ minWidth: 0 }}>
+                                <p className="record-title" style={{ margin: 0 }}>
+                                  {entry.display_name}
+                                  {entry.is_current_user ? ' (You)' : ''}
+                                </p>
+                                <p className="record-meta" style={{ margin: 0 }}>@{entry.username}</p>
+                              </div>
+                            </div>
+                            <span className="status-badge healthy tabular">{entry.minutes} min</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="record-meta">No focus time logged yet for this period.</p>
+                    )}
                   </div>
                 </div>
               )}
@@ -2165,9 +2532,7 @@ export default function App() {
             <nav aria-label="Workspace navigation">
               <h2 className="footer-heading">Workspace</h2>
               <ul className="footer-links">
-                <li><a href="/progress" onClick={(e) => handleNavClick(e, 'progress')}>Progress</a></li>
-                <li><a href="/subjects" onClick={(e) => handleNavClick(e, 'subjects')}>Subjects</a></li>
-                <li><a href="/work" onClick={(e) => handleNavClick(e, 'work')}>My work</a></li>
+                <li><a href="/work" onClick={(e) => handleNavClick(e, 'work')}>Study Hub</a></li>
                 <li><a href="/settings" onClick={(e) => handleNavClick(e, 'settings')}>Settings</a></li>
               </ul>
             </nav>

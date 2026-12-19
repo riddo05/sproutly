@@ -14,6 +14,7 @@ class Subject(models.Model):
     )
     name = models.CharField(max_length=120)
     exam_date = models.DateField(null=True, blank=True)
+    target_grade = models.FloatField(default=85.0)
 
     class Meta:
         ordering = ['name']

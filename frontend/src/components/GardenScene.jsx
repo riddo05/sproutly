@@ -475,12 +475,12 @@ function TopicSpecimen({ topic, x, y, index, isNext, isPop, isStageUpgrade, onSe
 function PlantLabel({ topic, x, y, isNext, onSelect, liftP }) {
   const r = topic.fresh ?? topic.freshness ?? 0
   const pct = Math.round(r * 100)
-  const labelText = topic.name.length > 16 ? `${topic.name.slice(0, 15)}…` : topic.name
-  const dotColor = r > 0.6 ? '#097739' : r > 0.3 ? '#b57900' : '#b42318'
-  const pillW = Math.max(92, Math.min(126, labelText.length * 4.9 + 46))
-  const pillH = 22
+  const labelText = topic.name.length > 12 ? `${topic.name.slice(0, 11)}…` : topic.name
+  const dotColor = r > 0.6 ? '#1f7a49' : r > 0.3 ? '#a67617' : '#a8382e'
+  const pillW = Math.max(66, Math.min(92, labelText.length * 4.0 + 30))
+  const pillH = 15
   const px = x
-  const py = y + 9
+  const py = y + 3
 
   const liftY = -liftP * 112
 
@@ -495,41 +495,42 @@ function PlantLabel({ topic, x, y, isNext, onSelect, liftP }) {
         style={{
           cursor: 'pointer',
           transform: `translate3d(0, ${liftY}px, 0)`,
-          opacity: Math.max(0.2, 1 - Math.max(0, liftP - 0.65) / 0.35),
+          opacity: Math.max(0.18, 0.84 - Math.max(0, liftP - 0.65) / 0.35),
           willChange: liftP > 0 ? 'transform, opacity' : 'auto',
         }}
       >
-        <circle cx="0" cy="-9" r="2" fill={dotColor} opacity="0.7" />
+        <line x1="0" y1="-3" x2="0" y2="0" stroke={dotColor} strokeWidth="0.9" opacity="0.55" />
+        <circle cx="0" cy="-3" r="1.4" fill={dotColor} opacity="0.6" />
         <rect
           x={-pillW / 2}
           y="0"
           width={pillW}
           height={pillH}
-          rx="11"
-          fill="rgba(255, 255, 255, 0.95)"
-          stroke={isNext ? '#2246c4' : 'rgba(9, 119, 57, 0.22)'}
-          strokeWidth={isNext ? '1.5' : '0.9'}
-          filter="url(#pillShadow)"
+          rx="7.5"
+          fill="rgba(255, 255, 255, 0.65)"
+          stroke={isNext ? 'rgba(34, 70, 196, 0.55)' : 'rgba(9, 119, 57, 0.16)'}
+          strokeWidth={isNext ? '1' : '0.65'}
         />
-        <circle cx={-pillW / 2 + 11} cy={pillH / 2} r="3" fill={dotColor} />
+        <circle cx={-pillW / 2 + 7} cy={pillH / 2} r="2" fill={dotColor} opacity="0.8" />
         <text
-          x={-pillW / 2 + 19}
-          y={pillH / 2 + 3}
+          x={-pillW / 2 + 12}
+          y={pillH / 2 + 2.2}
           textAnchor="start"
-          fontSize="8.2"
-          fontWeight="700"
-          fill="#111813"
+          fontSize="6.7"
+          fontWeight="500"
+          fill="rgba(22, 31, 24, 0.78)"
           fontFamily="var(--font-body)"
         >
           {labelText}
         </text>
         <text
-          x={pillW / 2 - 9}
-          y={pillH / 2 + 3}
+          x={pillW / 2 - 5.5}
+          y={pillH / 2 + 2.2}
           textAnchor="end"
-          fontSize="7.6"
-          fontWeight="700"
+          fontSize="6.2"
+          fontWeight="600"
           fill={dotColor}
+          opacity="0.85"
           fontFamily="var(--font-body)"
         >
           {`${pct}%`}
@@ -905,24 +906,23 @@ export default function GardenScene({ data, popId = null, stageTransition = null
           })}
 
           {/* Layer 4: Dedicated top-most glass pill labels */}
-          {!pure &&
-            sortedPlants.map(({ topic, slot }, orderIdx) => {
-              const { x, y } = isoToScreen(slot.col, slot.row, originX, originY)
-              const fresh = topic.fresh ?? topic.freshness ?? 0
-              const isNext = topic.id === nextId && (highlightNext || fresh < 0.7)
-              const liftP = rangeProgress(scrollP, 0.0 + orderIdx * 0.03, 0.48 + orderIdx * 0.03)
-              return (
-                <PlantLabel
-                  key={`lbl-${topic.id}`}
-                  topic={topic}
-                  x={x}
-                  y={y + TILE_H / 2}
-                  isNext={isNext}
-                  onSelect={onPlant}
-                  liftP={liftP}
-                />
-              )
-            })}
+          {sortedPlants.map(({ topic, slot }, orderIdx) => {
+            const { x, y } = isoToScreen(slot.col, slot.row, originX, originY)
+            const fresh = topic.fresh ?? topic.freshness ?? 0
+            const isNext = topic.id === nextId && (highlightNext || fresh < 0.7)
+            const liftP = rangeProgress(scrollP, 0.0 + orderIdx * 0.03, 0.48 + orderIdx * 0.03)
+            return (
+              <PlantLabel
+                key={`lbl-${topic.id}`}
+                topic={topic}
+                x={x}
+                y={y + TILE_H / 2}
+                isNext={isNext}
+                onSelect={onPlant}
+                liftP={liftP}
+              />
+            )
+          })}
         </svg>
       </div>
 

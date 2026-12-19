@@ -22,6 +22,7 @@ from .forms import SubjectForm, TaskForm, TopicForm
 from .models import Exam, StudyEvent, Subject, Task, TeachAttempt, Topic
 from .services import (
     exam_readiness,
+    focus_leaderboard,
     freshness,
     garden_state,
     get_stage,
@@ -728,3 +729,16 @@ def api_tonight(request):
         minutes = 60
 
     return JsonResponse(tonight_plan(request.user, minutes=minutes))
+
+
+@require_GET
+def api_ranking(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+
+    period = request.GET.get('period', 'weekly')
+    if period not in ('daily', 'weekly', 'all_time'):
+        period = 'weekly'
+
+    return JsonResponse(focus_leaderboard(request.user, period=period))
