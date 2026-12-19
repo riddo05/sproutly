@@ -710,7 +710,11 @@ export default function GardenScene({ data, popId = null, stageTransition = null
           {/* Layer 1: Exploded isometric soil cliff bases */}
           <g>
             {tiles.map((t) => (
-              <g key={`cliff-${t.r}-${t.c}`}>
+              <g
+                key={`cliff-${t.r}-${t.c}`}
+                className="garden-tile-rise"
+                style={{ animationDelay: `${(t.r + t.c) * 48}ms` }}
+              >
                 {t.isLeftEdge && (
                   <image
                     href={tileUrl('side_soil_left')}
@@ -743,26 +747,31 @@ export default function GardenScene({ data, popId = null, stageTransition = null
             ))}
           </g>
 
-          {/* Layer 2: Exploded isometric grass diamond tiles */}
+          {/* Layer 2: Exploded isometric grass diamond tiles (float up & assemble on load) */}
           <g>
             {tiles.map((t) => (
-              <image
+              <g
                 key={`tile-${t.r}-${t.c}`}
-                href={tileUrl(t.name)}
-                x={t.x - TILE_W / 2}
-                y={t.y}
-                width={TILE_W}
-                height={TILE_H}
-                style={{
-                  transform: `translate3d(${t.tx}px, ${t.ty}px, 0)`,
-                  willChange: scrollP > 0 ? 'transform' : 'auto',
-                }}
-              />
+                className="garden-tile-rise"
+                style={{ animationDelay: `${(t.r + t.c) * 48}ms` }}
+              >
+                <image
+                  href={tileUrl(t.name)}
+                  x={t.x - TILE_W / 2}
+                  y={t.y}
+                  width={TILE_W}
+                  height={TILE_H}
+                  style={{
+                    transform: `translate3d(${t.tx}px, ${t.ty}px, 0)`,
+                    willChange: scrollP > 0 ? 'transform' : 'auto',
+                  }}
+                />
+              </g>
             ))}
           </g>
 
           {/* 3D bevel cliff shading + sunlight wash (assembled state) */}
-          <g pointerEvents="none" opacity={globalOverlayOpacity}>
+          <g className="garden-overlay-fade" pointerEvents="none" opacity={globalOverlayOpacity}>
             <polygon points={leftCliffPts} fill="url(#leftCliffShade)" />
             <polygon points={rightCliffPts} fill="url(#rightCliffShade)" />
             <line x1={topPt.x} y1={topPt.y + 0.5} x2={leftPt.x} y2={leftPt.y + 0.5} stroke="#eaffc2" strokeWidth="1.4" strokeOpacity="0.65" />
@@ -811,12 +820,17 @@ export default function GardenScene({ data, popId = null, stageTransition = null
               return (
                 <g
                   key={`acc-${idx}`}
-                  style={{
-                    transform: `translate3d(0, ${-36 * ap}px, 0)`,
-                    willChange: scrollP > 0 ? 'transform' : 'auto',
-                  }}
+                  className="garden-prop-rise"
+                  style={{ animationDelay: `${420 + idx * 55}ms` }}
                 >
-                  <IsoSprite href={item.href} x={x} y={y + TILE_H / 2} height={item.height} opacity={0.96} />
+                  <g
+                    style={{
+                      transform: `translate3d(0, ${-36 * ap}px, 0)`,
+                      willChange: scrollP > 0 ? 'transform' : 'auto',
+                    }}
+                  >
+                    <IsoSprite href={item.href} x={x} y={y + TILE_H / 2} height={item.height} opacity={0.96} />
+                  </g>
                 </g>
               )
             })}
