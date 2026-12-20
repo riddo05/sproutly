@@ -125,6 +125,61 @@ export default function NestedWorkTree({ user, seedSubjects = [], todayItems = [
   const [editing, setEditing] = useState(null)
   const [query, setQuery] = useState('')
 
+
+  useEffect(() => {
+    if (!Array.isArray(seedSubjects) || seedSubjects.length === 0) return
+    setSubjects((prev) => {
+      let changed = false
+      const next = prev.map((s) => ({
+        ...s,
+        chapters: (s.chapters || []).map((c) => ({ ...c, tasks: [...(c.tasks || [])] })),
+      }))
+
+      for (const dbSubj of seedSubjects) {
+        const dbTopics = dbSubj.topics || []
+        if (!dbTopics.length) continue
+        const sName = (dbSubj.name || '').trim()
+        if (!sName) continue
+        let target = next.find((s) => (s.name || '').trim().toLowerCase() === sName.toLowerCase())
+        if (!target) {
+          target = {
+            id: `subj-db-${dbSubj.id || sName.toLowerCase().replace(/\s+/g, '-')}`,
+            name: sName,
+            chapters: [],
+          }
+          next.push(target)
+          changed = true
+        }
+        let ch = target.chapters.find((c) => (c.title || '').trim().toLowerCase() === 'topics')
+        if (!ch) {
+          ch = { id: `ch-db-${dbSubj.id || sName.toLowerCase()}`, title: 'Topics', tasks: [] }
+          target.chapters.push(ch)
+          changed = true
+        }
+        for (const tp of dbTopics) {
+          const tTitle = (tp.name || tp.title || '').trim()
+          if (!tTitle) continue
+          const exists = target.chapters.some((c) =>
+            (c.tasks || []).some((t) => (t.title || '').trim().toLowerCase() === tTitle.toLowerCase()),
+          )
+          if (!exists) {
+            ch.tasks.push({
+              id: `task-db-${tp.id || tTitle.toLowerCase().replace(/\s+/g, '-')}`,
+              title: tTitle,
+              notes: '',
+              due: tp.due_date || '',
+              done: (tp.freshness ?? 0) >= 0.9,
+              fromDb: true,
+              topicId: tp.id,
+            })
+            changed = true
+          }
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [seedSubjects])
+
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(subjects))

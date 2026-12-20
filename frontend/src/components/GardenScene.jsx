@@ -425,7 +425,7 @@ export default function GardenScene({
           ...item,
           x: item.slot.x + OFF_X,
           y: item.slot.y + OFF_Y,
-          stage: tlStage,
+          stage: timelapseActiveRef.current ? Math.min(item.stageRow ?? item.realStage ?? tlStage, tlStage) : tlStage,
         })
       })
 
@@ -748,52 +748,7 @@ export default function GardenScene({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={startTimelapse}
-          aria-label={timelapseActive ? 'Stop garden timelapse' : 'Play garden timelapse'}
-          style={{
-            position: 'absolute',
-            right: 12,
-            bottom: 12,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '7px',
-            padding: '7px 14px',
-            borderRadius: '999px',
-            border: timelapseActive ? '1px solid rgba(21,128,61,0.35)' : '1px solid rgba(15,23,42,0.10)',
-            background: timelapseActive ? '#15803d' : 'rgba(255,255,255,0.92)',
-            color: timelapseActive ? '#ffffff' : '#0f172a',
-            boxShadow: '0 4px 14px rgba(15,23,42,0.08)',
-            backdropFilter: 'blur(8px)',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            overflow: 'hidden',
-            transition: 'transform 140ms ease, background 180ms ease',
-          }}
-        >
-          <span aria-hidden="true" style={{ fontSize: '10px', lineHeight: 1 }}>
-            {timelapseActive ? '■' : '▶'}
-          </span>
-          <span>
-            {timelapseActive ? `${timelapseLabel} · ${timelapsePct}%` : 'Timelapse'}
-          </span>
-          {timelapseActive && (
-            <span
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                left: 0,
-                bottom: 0,
-                height: '2px',
-                width: `${timelapsePct}%`,
-                background: '#86efac',
-                transition: 'width 60ms linear',
-              }}
-            />
-          )}
-        </button>
+        
       </div>
 
       {/* Temporary debug panel showing raw inputs the garden receives */}

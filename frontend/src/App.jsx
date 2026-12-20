@@ -1763,14 +1763,8 @@ export default function App() {
                       </p>
                     </div>
                     <div className="action-row">
-                      <a href="/focus" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'focus')}>
-                        <ClockIcon />
-                        <span>Focus</span>
-                      </a>
-                      <a href="/teach" className="btn-accent btn-sm" onClick={(e) => handleNavClick(e, 'teach')}>
-                        <ChatIcon />
-                        <span>Teach Bleep</span>
-                      </a>
+                      
+                      
                     </div>
                   </div>
 
@@ -1807,21 +1801,8 @@ export default function App() {
                         <div className="spread-row">
                           <h2 id="home-garden-heading" className="section-heading">Study garden</h2>
                           <div className="action-row">
-                            <button
-                              type="button"
-                              className="btn-secondary btn-sm"
-                              onClick={() => setHighlightNext(true)}
-                            >
-                              <DropletIcon />
-                              <span>Study next</span>
-                            </button>
-                            <a
-                              href="/garden"
-                              className="btn-secondary btn-sm"
-                              onClick={(e) => handleNavClick(e, 'garden')}
-                            >
-                              Expand
-                            </a>
+                            
+                            
                           </div>
                         </div>
 
@@ -1834,14 +1815,7 @@ export default function App() {
                           onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
                         />
 
-                        {!dashboard?.garden?.next && (
-                          <div className="notice spread-row" role="status">
-                            <span>New here? Plant a starter set of subjects &amp; topics in one click.</span>
-                            <button type="button" className="btn-primary btn-sm" onClick={handleLoadStarter}>
-                              Load starter garden
-                            </button>
-                          </div>
-                        )}
+                        
 
                         {dashboard?.garden?.breakdown && (
                           <div className="notice" role="status">
@@ -1882,22 +1856,7 @@ export default function App() {
                           </div>
                         )}
 
-                        {dashboard?.garden?.days_tended && (
-                          <div className="days-tended-row" aria-label="Days tended this week">
-                            <span className="record-meta">Days tended this week</span>
-                            <div className="days-tended-dots">
-                              {dashboard.garden.days_tended.map((d) => (
-                                <span
-                                  key={d.date}
-                                  className={`day-dot ${d.tended ? 'tended' : ''}`}
-                                  title={`${d.date}: ${d.tended ? 'Tended' : 'Not tended'}`}
-                                >
-                                  {d.label}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                        
                       </section>
                     </div>
 
