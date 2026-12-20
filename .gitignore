@@ -11,3 +11,4 @@ media/
 .vercel
 .env*
 backups/
+Icon?
