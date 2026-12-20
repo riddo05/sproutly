@@ -1123,8 +1123,14 @@ export default function App() {
   }, [user, view])
 
   const showFlash = useCallback((text, tone = 'info') => {
-    setFlash({ text, tone })
+    setFlash({ text, tone, id: Date.now() })
   }, [])
+
+  useEffect(() => {
+    if (!flash || flash.tone === 'error') return undefined
+    const timer = window.setTimeout(() => setFlash(null), 3000)
+    return () => window.clearTimeout(timer)
+  }, [flash])
 
   const syncUserForms = useCallback((u) => {
     if (!u) return
@@ -1705,7 +1711,8 @@ export default function App() {
         <div className={user && view === 'garden' ? 'content-container' : 'content-container stack-lg'}>
           {flash && (
             <div
-              className={`notice ${flash.tone === 'error' ? 'error' : ''}`}
+              key={flash.id || flash.text}
+              className={`notice ${flash.tone === 'error' ? 'error' : 'notice-auto-fade'}`}
               role={flash.tone === 'error' ? 'alert' : 'status'}
               aria-live={flash.tone === 'error' ? 'assertive' : 'polite'}
             >
@@ -2560,9 +2567,10 @@ export default function App() {
                   </div>
 
                   <div
+                    className="work-board"
                     style={{
                       display: 'flex',
-                      gap: '1rem',
+                      gap: '0.85rem',
                       overflowX: 'auto',
                       alignItems: 'flex-start',
                       paddingBottom: '1rem',
@@ -2573,7 +2581,11 @@ export default function App() {
                       <section
                         key={subject.id}
                         style={{
-                          flex: '0 0 320px',
+                          flex: '0 0 280px',
+                          width: 280,
+                          maxWidth: 280,
+                          minWidth: 0,
+                          boxSizing: 'border-box',
                           background: '#f6f7f8',
                           border: '1px solid #e4e4e7',
                           borderRadius: 16,

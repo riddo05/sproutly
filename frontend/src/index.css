@@ -5217,3 +5217,34 @@ body::-webkit-scrollbar,
 main::-webkit-scrollbar {
   display: none;
 }
+
+
+/* === Notice fade & compact work cards === */
+@keyframes noticeAutoFade {
+  0% { opacity: 1; transform: translateY(0); }
+  78% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+
+.notice-auto-fade {
+  animation: noticeAutoFade 3s ease forwards;
+}
+
+.work-board {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.work-board::-webkit-scrollbar {
+  display: none;
+}
+.work-board section {
+  flex: 0 0 280px !important;
+  width: 280px !important;
+  max-width: 280px !important;
+  min-width: 0 !important;
+  overflow: hidden;
+}
+.work-board section * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
