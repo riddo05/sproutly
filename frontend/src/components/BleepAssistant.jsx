@@ -307,7 +307,7 @@ export default function BleepAssistant({
         .bleep-card-strip::-webkit-scrollbar { display: none; }
       `}</style>
 
-      <div style={{ position: 'fixed', right: 20, bottom: 66, zIndex: 80 }}>
+      <div className="bleep-fab-wrap" style={{ position: 'fixed', right: 20, bottom: 66, zIndex: 80 }}>
         {open && (
           <div
             role="dialog"

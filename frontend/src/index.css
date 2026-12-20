@@ -373,7 +373,7 @@ code {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 0.12rem;
 }
 
@@ -5176,4 +5176,44 @@ main { padding-bottom: 84px !important; }
 .topic-picker-option.selected {
   background: #e7f4eb;
   border-color: #b7dec3;
+}
+
+
+/* === Sproutly FAB & scrollbar polish === */
+@media (max-width: 759px) {
+  body { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-nav-anchor { font-size: 0.64rem; padding: 0.2rem 0.08rem; white-space: nowrap; }
+  .guide-fab {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 14px !important;
+    z-index: 45 !important;
+  }
+  .bleep-fab-wrap {
+    bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 14px !important;
+    z-index: 46 !important;
+  }
+}
+
+/* Hide visible horizontal scrollbars while keeping swipe/trackpad scroll */
+.work-board,
+.trello-board,
+.subjects-board,
+.kanban-board,
+.board-columns,
+html,
+body,
+main {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.work-board::-webkit-scrollbar,
+.trello-board::-webkit-scrollbar,
+.subjects-board::-webkit-scrollbar,
+.kanban-board::-webkit-scrollbar,
+.board-columns::-webkit-scrollbar,
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+main::-webkit-scrollbar {
+  display: none;
 }

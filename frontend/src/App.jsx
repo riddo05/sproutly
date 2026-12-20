@@ -3472,7 +3472,7 @@ export default function App() {
         </div>
       )}
       {user && (
-        <button
+        <button className="guide-fab"
           type="button"
           onClick={() => {
             setTutorialStep(0)
