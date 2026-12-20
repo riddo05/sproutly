@@ -69,6 +69,8 @@ export const api = {
   tasks: () => apiRequest('/tasks/'),
   createTask: (payload) => apiRequest('/tasks/', { method: 'POST', body: payload }),
   toggleTask: (id) => apiRequest(`/tasks/${id}/toggle/`, { method: 'POST' }),
+  updateTask: (id, payload) => apiRequest(`/tasks/${id}/`, { method: 'PATCH', body: payload }),
+  deleteTask: (id) => apiRequest(`/tasks/${id}/`, { method: 'DELETE' }),
 
   logFocus: (payload) => apiRequest('/focus/', { method: 'POST', body: payload }),
   teach: (payload) => apiRequest('/teach/', { method: 'POST', body: payload }),

@@ -47,7 +47,27 @@ export default function BleepAssistant({
   const [notifPerm, setNotifPerm] = useState(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
   )
-  const [messages, setMessages] = useState([])
+    const chatStorageKey = `sproutly_bleep_chat_v1:${user?.id || 'guest'}`
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(chatStorageKey) || '[]')
+      if (Array.isArray(saved) && saved.length > 0) return saved
+    } catch {}
+    return []
+  })
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(chatStorageKey) || '[]')
+      setMessages(Array.isArray(saved) ? saved : [])
+    } catch {
+      setMessages([])
+    }
+  }, [chatStorageKey])
+  useEffect(() => {
+    try {
+      localStorage.setItem(chatStorageKey, JSON.stringify(messages.slice(-80)))
+    } catch {}
+  }, [chatStorageKey, messages])
   const bottomRef = useRef(null)
 
   const summary = useMemo(() => {
@@ -287,7 +307,7 @@ export default function BleepAssistant({
         .bleep-card-strip::-webkit-scrollbar { display: none; }
       `}</style>
 
-      <div style={{ position: 'fixed', right: 20, bottom: 66, zIndex: 80 }}>
+      <div className="bleep-fab-wrap" style={{ position: 'fixed', right: 20, bottom: 66, zIndex: 80 }}>
         {open && (
           <div
             role="dialog"

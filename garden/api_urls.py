@@ -21,6 +21,7 @@ urlpatterns = [
     path('topics/<int:pk>/', api.api_topic_detail, name='api_topic_detail'),
 
     path('tasks/', api.api_tasks, name='api_tasks'),
+    path('tasks/<int:pk>/', api.api_task_detail, name='api_task_detail'),
     path('tasks/<int:pk>/toggle/', api.api_toggle_task, name='api_toggle_task'),
 
     path('focus/', api.api_focus, name='api_focus'),

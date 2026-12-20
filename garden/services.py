@@ -420,7 +420,7 @@ def garden_state(user):
     today = timezone.localdate()
     subjects, total_health, count, best = [], 0, 0, None
 
-    subject_rows = list(Subject.objects.filter(user=user).prefetch_related('topics__events'))
+    subject_rows = list(Subject.objects.filter(user=user).prefetch_related('topics__events', 'topics__tasks'))
     overdue_map = _overdue_by_subject(user, today)
     all_topics = [t for s in subject_rows for t in s.topics.all()]
     topic_ids = [t.id for t in all_topics]
@@ -440,9 +440,27 @@ def garden_state(user):
 
         for t in subj_topics:
             events = topic_events(t)
-            f = freshness(t, events)
-            st = stage(t, events, f)
-            ev_text = topic_evidence(t, events, st, f)
+            t_tasks = list(t.tasks.all())
+            t_total = len(t_tasks)
+            t_done = sum(1 for tk in t_tasks if tk.done)
+            if t_total > 0:
+                pct_val = round((t_done / t_total) * 100.0, 1)
+                f = round(t_done / t_total, 3)
+                if t_done == 0:
+                    st = 'seed'
+                elif pct_val < 35:
+                    st = 'sprout'
+                elif pct_val < 70:
+                    st = 'leafy'
+                elif t_done < t_total:
+                    st = 'bloom'
+                else:
+                    st = 'fruit'
+                ev_text = f"{t_done}/{t_total} tasks taught ({round(pct_val)}% grown)"
+            else:
+                f = 0.0
+                st = 'seed'
+                ev_text = "No tasks yet — seed planted"
             t_focus = sum(ev.minutes for ev in events if ev.kind == 'focus' and ev.minutes > 0)
             t_scores = [ev.score for ev in events if ev.kind == 'check' and ev.score is not None]
             t_calc = calculateGarden(t_focus, t_scores)
@@ -542,7 +560,7 @@ def today_plan(user):
             'score': 1.5 + 0.1 * days_late,
             'title': task.title,
             'reason': f"{subj_prefix}Overdue by {days_late} day(s)",
-            'start_url': reverse('garden:my_work'),
+            'start_url': '/work',
             'action_view': 'work',
             'topic_id': None,
         })
@@ -557,7 +575,7 @@ def today_plan(user):
                 'score': priority(topic, f=f, overdue=overdue_map.get(topic.subject_id, 0)),
                 'title': topic.name,
                 'reason': f"{topic.subject.name}: {pct}% fresh",
-                'start_url': reverse('garden:teach', kwargs={'topic_id': topic.pk}),
+                'start_url': f'/teach?topic={topic.pk}',
                 'action_view': 'teach',
                 'topic_id': topic.id,
             })
@@ -568,9 +586,9 @@ def today_plan(user):
         if 0 <= days_left <= 7:
             first_topic = subject.topics.first()
             start_url = (
-                reverse('garden:teach', kwargs={'topic_id': first_topic.pk})
+                f'/teach?topic={first_topic.pk}'
                 if first_topic
-                else reverse('garden:subjects')
+                else '/subjects'
             )
             when_text = "today" if days_left == 0 else f"in {days_left} day(s)"
             items.append({
@@ -596,7 +614,7 @@ def today_stats(user):
         .aggregate(total=Sum('minutes'))['total']
         or 0
     )
-    counts = Task.objects.filter(user=user).aggregate(
+    counts = Task.objects.filter(user=user, topic__isnull=False).aggregate(
         total=Count('id'),
         done=Count('id', filter=Q(done=True)),
     )
@@ -640,7 +658,7 @@ def tonight_plan(user, minutes=60):
     upcoming_exams = (
         Exam.objects.filter(user=user, date__gte=today)
         .select_related('subject')
-        .prefetch_related('topics__events')
+        .prefetch_related('topics__events', 'topics__tasks')
         .order_by('date', 'id')
     )
     for exam in upcoming_exams:

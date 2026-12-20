@@ -134,9 +134,9 @@ CACHES = {
 }
 
 # Authentication URLs
-LOGIN_URL = 'accounts:login'
-LOGIN_REDIRECT_URL = 'workspace:home'
-LOGOUT_REDIRECT_URL = 'accounts:login'
+LOGIN_URL = '/signin'
+LOGIN_REDIRECT_URL = '/today'
+LOGOUT_REDIRECT_URL = '/welcome/'
 
 # Email backend: Resend in prod when RESEND_API_KEY is present, console in local dev
 RESEND_API_KEY = os.getenv('RESEND_API_KEY', '').strip()
@@ -215,3 +215,20 @@ LOGGING = {
         },
     },
 }
+
+
+# Workaround for django_libsql bug: Turso /v1/execute expects "float", not "real"
+try:
+    import django_libsql.base as _libsql_base
+
+    _orig_py_to_turso = _libsql_base._py_value_to_turso_type
+
+    def _patched_py_to_turso(value):
+        res = _orig_py_to_turso(value)
+        if isinstance(res, dict) and res.get("type") == "real":
+            res["type"] = "float"
+        return res
+
+    _libsql_base._py_value_to_turso_type = _patched_py_to_turso
+except ImportError:
+    pass
