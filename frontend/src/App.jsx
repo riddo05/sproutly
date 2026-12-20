@@ -23,6 +23,151 @@ const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work', 'ranking']
 const PATH_TO_VIEW = Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id]))
 const VIEW_TO_PATH = Object.fromEntries(ALL_ROUTES.map((item) => [item.id, item.path]))
 
+function TopicPicker({ topics, value, onChange, buttonId = 'topic-picker-btn' }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const wrapRef = useRef(null)
+  const searchRef = useRef(null)
+
+  const selected = topics.find((t) => String(t.id) === String(value)) || topics[0] || null
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? topics.filter((t) =>
+        `${t.name} ${t.subject_name} ${t.keywords || ''}`.toLowerCase().includes(q)
+      )
+    : topics
+
+  useEffect(() => {
+    if (!open) return
+    searchRef.current?.focus()
+    function handleOutside(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [open])
+
+  const dotFor = (fresh) => (fresh > 0.6 ? '#1f7a49' : fresh > 0.3 ? '#b57900' : '#b42318')
+
+  return (
+    <div className="topic-picker" ref={wrapRef}>
+      <button
+        type="button"
+        id={buttonId}
+        className="topic-picker-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {selected ? (
+          <span className="topic-picker-main">
+            <span className="topic-dot" style={{ background: dotFor(selected.freshness ?? 0) }} />
+            <span style={{ minWidth: 0 }}>
+              <span className="topic-picker-title" style={{ display: 'block' }}>{selected.name}</span>
+              <span className="topic-picker-sub" style={{ display: 'block' }}>
+                {selected.subject_name} · {selected.stage}
+              </span>
+            </span>
+          </span>
+        ) : (
+          <span className="topic-picker-sub">Select a topic</span>
+        )}
+        <span className="topic-picker-right">
+          {selected && (
+            <span className="status-badge tabular">
+              {Math.round(selected.growth_pct ?? (selected.freshness ?? 0) * 100)}%
+            </span>
+          )}
+          <span aria-hidden="true" style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+            {open ? '▲' : '▼'}
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="topic-picker-menu" role="listbox" aria-label="Choose a topic">
+          <div className="topic-search-wrap">
+            <span className="topic-search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </span>
+            <input
+              ref={searchRef}
+              type="text"
+              className="topic-search-input"
+              placeholder="Search topic, subject, or keyword..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="topic-search-clear"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {filtered.length ? (
+            <ul className="topic-picker-list">
+              {filtered.map((t) => {
+                const isSelected = selected && String(t.id) === String(selected.id)
+                const pct = Math.round(t.growth_pct ?? (t.freshness ?? 0) * 100)
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`topic-picker-option ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        onChange(String(t.id))
+                        setOpen(false)
+                        setQuery('')
+                      }}
+                    >
+                      <span className="topic-picker-main">
+                        <span className="topic-dot" style={{ background: dotFor(t.freshness ?? 0) }} />
+                        <span>
+                          <span className="topic-picker-title" style={{ display: 'block', fontSize: '0.88rem' }}>
+                            {t.name}
+                          </span>
+                          <span className="topic-picker-sub" style={{ display: 'block' }}>
+                            {t.subject_name} · {t.stage}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="status-badge tabular">{pct}%</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="record-meta" style={{ padding: '0.5rem 0.6rem' }}>
+              No matching topics found.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function getViewFromLocation() {
   const raw = window.location.pathname.replace(/\/+$/, '') || '/'
   return PATH_TO_VIEW[raw] || 'today'
@@ -1030,10 +1175,19 @@ export default function App() {
   const [timerSeconds, setTimerSeconds] = useState(0)
   const [timerRunning, setTimerRunning] = useState(false)
   const [pausedByTab, setPausedByTab] = useState(false)
+  const [autoPauseOnTabLeave, setAutoPauseOnTabLeave] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('sproutly_auto_pause_tab')
+      return saved === null ? true : saved === 'true'
+    } catch {
+      return true
+    }
+  })
   const [timerStatus, setTimerStatus] = useState('Pauses automatically when you switch tabs.')
 
   const [teachText, setTeachText] = useState('')
   const [teachResult, setTeachResult] = useState(null)
+  const [teachHistory, setTeachHistory] = useState([])
   const [teachBusy, setTeachBusy] = useState(false)
 
   const [profileForm, setProfileForm] = useState({
@@ -1227,7 +1381,16 @@ export default function App() {
   }, [timerRunning])
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem('sproutly_auto_pause_tab', String(autoPauseOnTabLeave))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [autoPauseOnTabLeave])
+
+  useEffect(() => {
     function onVisibility() {
+      if (!autoPauseOnTabLeave) return
       if (document.hidden && timerRunning) {
         setPausedByTab(true)
         setTimerRunning(false)
@@ -1240,7 +1403,7 @@ export default function App() {
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [timerRunning, pausedByTab])
+  }, [timerRunning, pausedByTab, autoPauseOnTabLeave])
 
   function openInspectTopic(topicId) {
     const subs = dashboard?.garden?.subjects || []
@@ -1258,6 +1421,8 @@ export default function App() {
     setSelectedTopicId(String(topicId))
     setTwoMinCheck(isCheck)
     setTeachResult(null)
+    setTeachHistory([])
+    setTeachText('')
     navigate('teach')
   }
 
@@ -1411,26 +1576,71 @@ export default function App() {
 
   async function handleAddSubject(e) {
     e.preventDefault()
+    const name = subjectForm.name.trim()
+    if (!name) return
+    const tempId = -Date.now()
+    const optimistic = { id: tempId, name, exam_date: subjectForm.exam_date || null, topics: [] }
+    setSubjectForm({ name: '', exam_date: '' })
+    setSubjectsData((prev) => ({
+      ...prev,
+      subjects: [...(prev.subjects || []), optimistic],
+    }))
+    showFlash(`Added "${name}".`)
     try {
-      const created = await api.createSubject(subjectForm)
-      setSubjectForm({ name: '', exam_date: '' })
+      const created = await api.createSubject({ name, exam_date: optimistic.exam_date })
       setTopicForm((prev) => ({ ...prev, subject_id: String(created.id) }))
-      await loadAllData()
-      showFlash(`Added "${created.name}".`)
+      setSubjectsData((prev) => ({
+        ...prev,
+        subjects: (prev.subjects || []).map((s) => (s.id === tempId ? { ...created, topics: created.topics || [] } : s)),
+      }))
+      loadAllData().catch(() => {})
     } catch (err) {
+      loadAllData().catch(() => {})
       showFlash(err.message, 'error')
     }
   }
 
   async function handleAddTopic(e) {
     e.preventDefault()
+    const name = topicForm.name.trim()
+    if (!name) return
+    const subjId = Number(topicForm.subject_id)
+    const subj = (subjectsData.subjects || []).find((s) => s.id === subjId)
+    const tempId = -Date.now()
+    const optimisticTopic = {
+      id: tempId,
+      subject_id: subjId,
+      subject_name: subj?.name || '',
+      name,
+      keywords: topicForm.keywords.trim(),
+      freshness: 0,
+      fresh: 0,
+      stage: 'seed',
+    }
+    setTopicForm((prev) => ({ ...prev, name: '', keywords: '' }))
+    setSubjectsData((prev) => ({
+      ...prev,
+      subjects: (prev.subjects || []).map((s) =>
+        s.id === subjId ? { ...s, topics: [...(s.topics || []), optimisticTopic] } : s
+      ),
+      topics: [...(prev.topics || []), optimisticTopic],
+    }))
+    showFlash(`Added "${name}".`)
     try {
-      const created = await api.createTopic(topicForm)
-      setTopicForm((prev) => ({ ...prev, name: '', keywords: '' }))
+      const created = await api.createTopic({ subject_id: subjId, name, keywords: optimisticTopic.keywords })
       setSelectedTopicId(String(created.id))
-      await loadAllData()
-      showFlash(`Added "${created.name}".`)
+      setSubjectsData((prev) => ({
+        ...prev,
+        subjects: (prev.subjects || []).map((s) =>
+          s.id === subjId
+            ? { ...s, topics: (s.topics || []).map((t) => (t.id === tempId ? created : t)) }
+            : s
+        ),
+        topics: (prev.topics || []).map((t) => (t.id === tempId ? created : t)),
+      }))
+      loadAllData().catch(() => {})
     } catch (err) {
+      loadAllData().catch(() => {})
       showFlash(err.message, 'error')
     }
   }
@@ -1443,12 +1653,20 @@ export default function App() {
 
   async function handleSaveSubject(e, subjectId) {
     e.preventDefault()
+    const snapshot = subjectsData
+    setEditingSubjectId(null)
+    setSubjectsData((prev) => ({
+      ...prev,
+      subjects: (prev.subjects || []).map((s) =>
+        s.id === subjectId ? { ...s, name: editSubjectForm.name, exam_date: editSubjectForm.exam_date || null } : s
+      ),
+    }))
+    showFlash('Subject updated.')
     try {
       await api.updateSubject(subjectId, editSubjectForm)
-      setEditingSubjectId(null)
-      await loadAllData()
-      showFlash('Subject updated.')
+      loadAllData().catch(() => {})
     } catch (err) {
+      setSubjectsData(snapshot)
       showFlash(err.message, 'error')
     }
   }
@@ -1459,12 +1677,21 @@ export default function App() {
       ? `Delete "${subject.name}" and its ${count} topic(s)? This cannot be undone.`
       : `Delete "${subject.name}"?`
     if (!window.confirm(msg)) return
+    const snapshot = subjectsData
+    if (editingSubjectId === subject.id) setEditingSubjectId(null)
+    setSubjectsData((prev) => ({
+      ...prev,
+      subjects: (prev.subjects || []).filter((s) => s.id !== subject.id),
+      topics: (prev.topics || []).filter((t) => t.subject_id !== subject.id),
+    }))
+    setTasks((prev) => prev.filter((t) => t.subject_id !== subject.id))
+    showFlash(`Deleted "${subject.name}".`)
     try {
       await api.deleteSubject(subject.id)
-      if (editingSubjectId === subject.id) setEditingSubjectId(null)
-      await loadAllData()
-      showFlash(`Deleted "${subject.name}".`)
+      loadAllData().catch(() => {})
     } catch (err) {
+      setSubjectsData(snapshot)
+      loadAllData().catch(() => {})
       showFlash(err.message, 'error')
     }
   }
@@ -1480,45 +1707,95 @@ export default function App() {
 
   async function handleSaveTopic(e, topicId) {
     e.preventDefault()
+    const snapshot = subjectsData
+    setEditingTopicId(null)
+    setSubjectsData((prev) => ({
+      ...prev,
+      subjects: (prev.subjects || []).map((s) => ({
+        ...s,
+        topics: (s.topics || []).map((t) =>
+          t.id === topicId ? { ...t, name: editTopicForm.name, keywords: editTopicForm.keywords } : t
+        ),
+      })),
+      topics: (prev.topics || []).map((t) =>
+        t.id === topicId ? { ...t, name: editTopicForm.name, keywords: editTopicForm.keywords } : t
+      ),
+    }))
+    showFlash('Topic updated.')
     try {
       await api.updateTopic(topicId, editTopicForm)
-      setEditingTopicId(null)
-      await loadAllData()
-      showFlash('Topic updated.')
+      loadAllData().catch(() => {})
     } catch (err) {
+      setSubjectsData(snapshot)
       showFlash(err.message, 'error')
     }
   }
 
   async function handleDeleteTopic(topic) {
     if (!window.confirm(`Delete topic "${topic.name}"? This cannot be undone.`)) return
+    const snapshot = subjectsData
+    if (editingTopicId === topic.id) setEditingTopicId(null)
+    setSubjectsData((prev) => ({
+      ...prev,
+      subjects: (prev.subjects || []).map((s) => ({
+        ...s,
+        topics: (s.topics || []).filter((t) => t.id !== topic.id),
+      })),
+      topics: (prev.topics || []).filter((t) => t.id !== topic.id),
+    }))
+    showFlash(`Deleted "${topic.name}".`)
     try {
       await api.deleteTopic(topic.id)
-      if (editingTopicId === topic.id) setEditingTopicId(null)
-      await loadAllData()
-      showFlash(`Deleted "${topic.name}".`)
+      loadAllData().catch(() => {})
     } catch (err) {
+      setSubjectsData(snapshot)
+      loadAllData().catch(() => {})
       showFlash(err.message, 'error')
     }
   }
 
   async function handleAddTask(e) {
     e.preventDefault()
+    const title = taskForm.title.trim()
+    if (!title) return
+    const subjId = taskForm.subject_id ? Number(taskForm.subject_id) : null
+    const subj = subjId ? (subjectsData.subjects || []).find((s) => s.id === subjId) : null
+    const tempId = -Date.now()
+    const optimistic = {
+      id: tempId,
+      title,
+      subject_id: subjId,
+      subject_name: subj?.name || null,
+      due_date: taskForm.due_date || null,
+      done: false,
+      overdue: false,
+    }
+    setTaskForm({ title: '', subject_id: '', due_date: '' })
+    setTasks((prev) => [optimistic, ...prev])
+    showFlash('Task saved.')
     try {
-      await api.createTask(taskForm)
-      setTaskForm({ title: '', subject_id: '', due_date: '' })
-      await loadAllData()
-      showFlash('Task saved.')
+      const res = await api.createTask({ title, subject_id: subjId || '', due_date: optimistic.due_date || '' })
+      if (res?.tasks) setTasks(res.tasks)
+      loadAllData().catch(() => {})
     } catch (err) {
+      setTasks((prev) => prev.filter((t) => t.id !== tempId))
       showFlash(err.message, 'error')
     }
   }
 
   async function handleToggleTask(taskId) {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t))
+    )
     try {
-      await api.toggleTask(taskId)
-      await loadAllData()
+      const res = await api.toggleTask(taskId)
+      if (res?.tasks) setTasks(res.tasks)
+      if (res?.garden) {
+        setDashboard((prev) => (prev ? { ...prev, garden: res.garden } : prev))
+      }
+      loadAllData().catch(() => {})
     } catch (err) {
+      loadAllData().catch(() => {})
       showFlash(err.message, 'error')
     }
   }
@@ -1540,15 +1817,18 @@ export default function App() {
   }
 
   async function handleTeachSubmit(e) {
-    e.preventDefault()
+    e?.preventDefault()
     const topicId = selectedTopicId || subjectsData.topics?.[0]?.id
-    if (!topicId || !teachText.trim()) return
+    const trimmed = teachText.trim()
+    if (!topicId || !trimmed || teachBusy) return
     setTeachBusy(true)
     try {
-      const payload = { topic_id: Number(topicId), student_text: teachText }
+      const payload = { topic_id: Number(topicId), student_text: trimmed }
       if (selectedTaskId) payload.task_id = Number(selectedTaskId)
       const res = await api.teach(payload)
       setTeachResult(res)
+      setTeachHistory((prev) => [...prev, { studentText: trimmed, res }])
+      setTeachText('')
       setPopId(res.pop_id)
       if (res.old_stage && res.new_stage && res.old_stage !== res.new_stage) {
         setStageTransition({ topicId: res.topic_id, fromStage: res.old_stage, toStage: res.new_stage })
@@ -1558,11 +1838,8 @@ export default function App() {
       if (res.task_completed && res.completed_task_title) {
         showFlash(`Checked off "${res.completed_task_title}"! ${res.topic_name} grew to ${Math.round(res.growth_pct)}% (${res.done_tasks}/${res.total_tasks} tasks).`)
         setSelectedTaskId('')
-        setTeachText('')
       } else if (res.task_id && res.result?.score < 50) {
         showFlash(`Score ${res.result.score}/100 — add a bit more detail so Bleep can check off this task.`, 'info')
-      } else {
-        navigate('garden')
       }
     } catch (err) {
       showFlash(err.message, 'error')
@@ -2089,36 +2366,68 @@ export default function App() {
               )}
 
               {view === 'garden' && (
-                <div className="stack-md">
-                  <GardenScene
-                    data={dashboard?.garden}
-                          userId={user?.id}
-                    popId={popId}
-                    stageTransition={stageTransition}
-                    highlightNext={false}
-                    pure={true}
-                    onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
-                  />
-                  {inspectedTopic && (
-                    <div className="panel stack-sm" role="region" aria-label="Plant inspect">
-                      <div className="panel-head">
-                        <div>
-                          <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
-                          <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
+                <div className="garden-layout-grid">
+                  <div className="stack-md" style={{ minWidth: 0 }}>
+                    <GardenScene
+                      data={dashboard?.garden}
+                      userId={user?.id}
+                      popId={popId}
+                      stageTransition={stageTransition}
+                      highlightNext={false}
+                      pure={true}
+                      onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
+                    />
+                    {inspectedTopic && (
+                      <div className="panel stack-sm" role="region" aria-label="Plant inspect">
+                        <div className="panel-head">
+                          <div>
+                            <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
+                            <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
+                          </div>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
                         </div>
-                        <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
+                        <p className="record-meta">{inspectedTopic.evidence}</p>
+                        <div className="action-row">
+                          <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
+                            Teach Bleep
+                          </button>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openFocusForTopic(id) }}>
+                            Focus
+                          </button>
+                        </div>
                       </div>
-                      <p className="record-meta">{inspectedTopic.evidence}</p>
-                      <div className="action-row">
-                        <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
-                          Teach Bleep
-                        </button>
-                        <button type="button" className="btn-secondary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openFocusForTopic(id) }}>
-                          Focus
-                        </button>
-                      </div>
+                    )}
+                  </div>
+
+                  <aside className="panel garden-guide-card" aria-label="Garden guide">
+                    <h2 className="panel-title" style={{ margin: 0 }}>Garden Guide</h2>
+
+                    <div className="garden-guide-section">
+                      <p className="garden-guide-heading">Plant Stages (Size)</p>
+                      <p className="record-meta" style={{ margin: 0 }}>
+                        Grows from total focus time &amp; Bleep scores. Never shrinks.
+                      </p>
+                      <ul className="garden-stage-list">
+                        <li><span className="stage-dot s-seed" /><strong>Seed</strong> — Just added, no study yet</li>
+                        <li><span className="stage-dot s-sprout" /><strong>Sprout</strong> — First focus or check (5+ pts)</li>
+                        <li><span className="stage-dot s-young" /><strong>Young</strong> — Building momentum (20+ pts)</li>
+                        <li><span className="stage-dot s-bloom" /><strong>Blooming</strong> — Strong progress (50+ pts)</li>
+                        <li><span className="stage-dot s-tree" /><strong>Tree</strong> — Mastered topic (100+ pts)</li>
+                      </ul>
                     </div>
-                  )}
+
+                    <div className="garden-guide-section garden-guide-divider">
+                      <p className="garden-guide-heading">Freshness (%)</p>
+                      <p className="record-meta" style={{ margin: 0 }}>
+                        Shows how recently you reviewed a topic (<strong>when it was last watered</strong>).
+                        It slowly drops over days as you forget — review or teach Bleep to bring it back to 100%.
+                      </p>
+                      <p className="record-meta" style={{ margin: '0.35rem 0 0', fontSize: '0.78rem' }}>
+                        Tip: A big <strong>Tree</strong> with low freshness means you learned it well before,
+                        but it needs a quick review soon.
+                      </p>
+                    </div>
+                  </aside>
                 </div>
               )}
 
@@ -2128,7 +2437,9 @@ export default function App() {
                     <div>
                       <h1 className="page-title">Focus timer</h1>
                       <p className="page-lead">
-                        Auto-pauses when you leave this tab.
+                        {autoPauseOnTabLeave
+                          ? 'Auto-pauses when you leave this tab.'
+                          : 'Keeps running even if you switch tabs.'}
                       </p>
                     </div>
                   </div>
@@ -2137,24 +2448,37 @@ export default function App() {
                     <section className="panel stack-md" aria-label="Focus session controls">
                       <div className="field">
                         <label htmlFor="focus-topic">Topic</label>
-                        <select
-                          id="focus-topic"
-                          className="form-control"
+                        <TopicPicker
+                          topics={subjectsData.topics}
                           value={selectedTopicId}
-                          onChange={(e) => setSelectedTopicId(e.target.value)}
-                        >
-                          {subjectsData.topics.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.subject_name} — {t.name}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setSelectedTopicId}
+                          buttonId="focus-topic"
+                        />
                       </div>
 
                       <div className="timer-face" data-running={timerRunning ? 'true' : 'false'} aria-live="off">
                         <p className="timer-clock">{formatClock(timerSeconds)}</p>
                         <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>
                       </div>
+
+                      <label className="checkbox-row" style={{ justifyContent: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={autoPauseOnTabLeave}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                            setAutoPauseOnTabLeave(next)
+                            if (!timerRunning) {
+                              setTimerStatus(
+                                next
+                                  ? 'Pauses automatically when you switch tabs.'
+                                  : 'Timer will keep running if you switch tabs.'
+                              )
+                            }
+                          }}
+                        />
+                        <span className="record-meta">Auto-pause when leaving this tab</span>
+                      </label>
 
                       <div className="action-row" style={{ justifyContent: 'center' }}>
                         <button
@@ -2188,138 +2512,258 @@ export default function App() {
                 </div>
               )}
 
-              {view === 'teach' && (
-                <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }} className="stack-md">
-                  <div className="page-header">
-                    <div>
-                      <h1 className="page-title">
-                        {twoMinCheck ? 'Two-minute teach check' : 'Teach Bleep'}
-                      </h1>
-                      <p className="page-lead">
-                        Explain a topic in your own words to water its plant.
-                      </p>
-                    </div>
-                  </div>
+              {view === 'teach' && (() => {
+                const activeTopic =
+                  (subjectsData.topics || []).find((t) => String(t.id) === String(selectedTopicId || subjectsData.topics?.[0]?.id)) ||
+                  null
+                const topicTasks = activeTopic?.tasks || []
+                const keywordHints = (activeTopic?.keywords || '')
+                  .split(',')
+                  .map((k) => k.trim())
+                  .filter(Boolean)
+                  .slice(0, 6)
+                const starterPrompts = [
+                  'The main idea is ',
+                  'It works because ',
+                  'For example, ',
+                ]
 
-                  {subjectsData.topics?.length ? (
-                    <>
-                      <form className="panel form-stack" onSubmit={handleTeachSubmit}>
-                        <div className="field">
-                          <label htmlFor="teach-topic">Topic</label>
-                          <select
-                            id="teach-topic"
-                            className="form-control"
-                            value={selectedTopicId}
-                            onChange={(e) => setSelectedTopicId(e.target.value)}
-                          >
-                            {subjectsData.topics.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.subject_name} — {t.name} ({Math.round(t.growth_pct ?? t.freshness * 100)}%)
-                              </option>
-                            ))}
-                          </select>
+                return (
+                  <div style={{ maxWidth: '740px', margin: '0 auto', width: '100%' }} className="stack-md">
+                    <div className="page-header spread-row">
+                      <div>
+                        <h1 className="page-title">
+                          {twoMinCheck ? 'Two-minute teach check' : 'Teach Bleep'}
+                        </h1>
+                        <p className="page-lead">
+                          Explain a topic like you are teaching a friend — Bleep scores your recall and waters your plant.
+                        </p>
+                      </div>
+                      <a href="/garden" className="btn-secondary btn-sm" onClick={(e) => handleNavClick(e, 'garden')}>
+                        Back to garden
+                      </a>
+                    </div>
+
+                    {subjectsData.topics?.length ? (
+                      <section className="chat-shell" aria-label="Study buddy chat with Bleep">
+                        <div className="chat-topbar">
+                          <div className="chat-buddy">
+                            <span className="chat-avatar">
+                              <img src="/meditating-sprout.png" alt="Bleep" />
+                            </span>
+                            <div>
+                              <p className="record-title" style={{ margin: 0 }}>Bleep · Study Buddy</p>
+                              <p className="record-meta" style={{ margin: 0 }}>
+                                <span className="chat-status-dot" aria-hidden="true" />
+                                {teachBusy ? 'Thinking about your explanation…' : 'Ready to learn from you'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div style={{ minWidth: '250px', flex: '1 1 260px', maxWidth: '350px' }}>
+                            <TopicPicker
+                              topics={subjectsData.topics}
+                              value={selectedTopicId}
+                              buttonId="teach-topic"
+                              onChange={(id) => {
+                                setSelectedTopicId(id)
+                                setSelectedTaskId('')
+                                setTeachHistory([])
+                                setTeachResult(null)
+                              }}
+                            />
+                          </div>
                         </div>
 
-                        {(() => {
-                          const activeTopic = (subjectsData.topics || []).find((t) => String(t.id) === String(selectedTopicId || subjectsData.topics?.[0]?.id))
-                          const topicTasks = activeTopic?.tasks || []
-                          if (!topicTasks.length) return null
-                          return (
-                            <div className="field">
-                              <label htmlFor="teach-task">Task to check off (auto-completed when Bleep verifies)</label>
-                              <select
-                                id="teach-task"
-                                className="form-control"
-                                value={selectedTaskId}
-                                onChange={(e) => setSelectedTaskId(e.target.value)}
-                              >
-                                <option value="">Just review topic (no specific task)</option>
-                                {topicTasks.map((tk) => (
-                                  <option key={tk.id} value={tk.id}>
-                                    {tk.done ? '✓ ' : '○ '}{tk.title} (+{tk.growth_share ?? activeTopic.per_task_pct ?? 0}%)
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )
-                        })()}
+                        {topicTasks.length > 0 && (
+                          <div className="chat-task-bar">
+                            <label htmlFor="teach-task">Task to check off:</label>
+                            <select
+                              id="teach-task"
+                              className="form-control"
+                              value={selectedTaskId}
+                              onChange={(e) => setSelectedTaskId(e.target.value)}
+                            >
+                              <option value="">Just review topic (no specific task)</option>
+                              {topicTasks.map((tk) => (
+                                <option key={tk.id} value={tk.id}>
+                                  {tk.done ? '✓ ' : '○ '}{tk.title} (+{tk.growth_share ?? activeTopic.per_task_pct ?? 0}%)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
 
-                        <div className="field">
-                          <label htmlFor="teach-text">Your explanation</label>
+                        <div className="chat-messages">
+                          <div className="chat-row bleep">
+                            <span className="record-meta">Bleep</span>
+                            <div className="chat-bubble stack-sm">
+                              <p style={{ margin: 0 }}>
+                                Hey! Teach me <strong>{activeTopic?.name}</strong> in your own words.
+                                Even 2–3 simple sentences helps your plant grow!
+                              </p>
+
+                              {keywordHints.length > 0 && (
+                                <div>
+                                  <span className="record-meta" style={{ display: 'block', marginBottom: '0.25rem' }}>
+                                    Tap key ideas to include them:
+                                  </span>
+                                  <div className="chat-chips">
+                                    {keywordHints.map((kw) => (
+                                      <button
+                                        key={kw}
+                                        type="button"
+                                        className="chat-chip"
+                                        onClick={() =>
+                                          setTeachText((prev) =>
+                                            prev.trim() ? `${prev.trim()} ${kw}` : `${kw}: `
+                                          )
+                                        }
+                                      >
+                                        + {kw}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              <div>
+                                <span className="record-meta" style={{ display: 'block', marginBottom: '0.25rem' }}>
+                                  Quick starters:
+                                </span>
+                                <div className="chat-chips">
+                                  {starterPrompts.map((starter) => (
+                                    <button
+                                      key={starter}
+                                      type="button"
+                                      className="chat-chip starter"
+                                      onClick={() =>
+                                        setTeachText((prev) =>
+                                          prev.trim() ? `${prev.trim()} ${starter}` : starter
+                                        )
+                                      }
+                                    >
+                                      “{starter.trim()}…”
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {teachHistory.map((turn, idx) => (
+                            <div key={idx} className="stack-sm">
+                              <div className="chat-row user">
+                                <span className="record-meta">You</span>
+                                <div className="chat-bubble">
+                                  <p style={{ margin: 0 }}>{turn.studentText}</p>
+                                </div>
+                              </div>
+
+                              <div className="chat-row bleep">
+                                <span className="record-meta">Bleep</span>
+                                <div className="chat-bubble stack-sm">
+                                  <div className="spread-row" style={{ gap: '0.5rem' }}>
+                                    <span className="status-badge healthy tabular">
+                                      Score: {turn.res.result.score}/100
+                                    </span>
+                                    <span className={`status-badge ${turn.res.result.mode === 'live' ? 'healthy' : 'info'}`}>
+                                      {turn.res.result.mode === 'live' ? 'Live AI' : 'Rules mode'}
+                                    </span>
+                                  </div>
+
+                                  <p style={{ margin: 0 }}>{turn.res.result.reply}</p>
+
+                                  {turn.res.result.missed?.length ? (
+                                    <div>
+                                      <span className="record-meta" style={{ display: 'block' }}>
+                                        Missed ideas (tap to add in your next reply):
+                                      </span>
+                                      <div className="chat-chips">
+                                        {turn.res.result.missed.map((idea) => (
+                                          <button
+                                            key={idea}
+                                            type="button"
+                                            className="chat-chip"
+                                            onClick={() =>
+                                              setTeachText((prev) =>
+                                                prev.trim() ? `${prev.trim()} ${idea}` : `${idea} works by `
+                                              )
+                                            }
+                                          >
+                                            + {idea}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <p className="record-meta" style={{ margin: 0, color: '#1f6b43', fontWeight: 600 }}>
+                                      You covered every key idea!
+                                    </p>
+                                  )}
+
+                                  <p className="record-meta" style={{ margin: 0, fontSize: '0.75rem' }}>
+                                    AI can make mistakes - check important facts with your textbook or teacher.
+                                  </p>
+
+                                  <div>
+                                    <a
+                                      href="/garden"
+                                      className="btn-accent btn-sm"
+                                      onClick={(e) => handleNavClick(e, 'garden')}
+                                    >
+                                      View plant recovery in Garden →
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+
+                          {teachBusy && (
+                            <div className="chat-row bleep">
+                              <span className="record-meta">Bleep</span>
+                              <div className="chat-bubble">
+                                <p className="record-meta" style={{ margin: 0 }}>Reading your explanation…</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <form className="chat-composer" onSubmit={handleTeachSubmit}>
                           <textarea
                             id="teach-text"
-                            rows={4}
+                            rows={2}
                             required
-                            className="form-control"
-                            placeholder="Walk Bleep through how this concept works."
+                            placeholder={`Explain ${activeTopic?.name || 'this topic'} to Bleep... (Enter to send)`}
                             value={teachText}
                             onChange={(e) => setTeachText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                handleTeachSubmit()
+                              }
+                            }}
                           />
-                        </div>
-
-                        <div className="action-row">
-                          <button type="submit" className="btn-primary" disabled={teachBusy}>
+                          <button type="submit" className="btn-primary" disabled={teachBusy || !teachText.trim()}>
                             <ChatIcon />
-                            <span>{teachBusy ? 'Checking…' : 'Send to Bleep'}</span>
+                            <span>{teachBusy ? 'Checking…' : 'Send'}</span>
                           </button>
-                          <a href="/garden" className="btn-secondary" onClick={(e) => handleNavClick(e, 'garden')}>
-                            Back to garden
+                        </form>
+                      </section>
+                    ) : (
+                      <section className="panel stack-sm">
+                        <p className="record-meta">No topics yet.</p>
+                        <div>
+                          <a href="/work" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'work')}>
+                            Go to My work
                           </a>
                         </div>
-                      </form>
-
-                      {teachResult && (
-                        <section className="panel stack-sm" aria-labelledby="feedback-heading">
-                          <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
-                            <h2 id="feedback-heading" className="section-heading tabular">
-                              Score: {teachResult.result.score}/100
-                            </h2>
-                            <span className={`status-badge ${teachResult.result.mode === 'live' ? 'healthy' : 'info'}`}>
-                              {teachResult.result.mode === 'live' ? 'Live AI' : 'Rules mode'}
-                            </span>
-                          </div>
-
-                          <div className="dialogue-entry">
-                            <p className="dialogue-speaker">You</p>
-                            <p style={{ margin: 0 }}>{teachResult.student_text}</p>
-                          </div>
-
-                          <div className="dialogue-entry bleep">
-                            <p className="dialogue-speaker">Bleep</p>
-                            <p style={{ margin: 0 }}>{teachResult.result.reply}</p>
-                          </div>
-
-                          <p style={{ margin: 0, fontSize: '0.9rem' }}>
-                            <strong>Missed ideas:</strong>{' '}
-                            {teachResult.result.missed?.length
-                              ? teachResult.result.missed.join(', ')
-                              : 'None. You covered every keyword.'}
-                          </p>
-
-                          <p className="field-hint">
-                            AI feedback can contain mistakes. Verify key facts with your notes.
-                          </p>
-
-                          <div>
-                            <a href="/garden" className="btn-accent btn-sm" onClick={(e) => handleNavClick(e, 'garden')}>
-                              View plant recovery
-                            </a>
-                          </div>
-                        </section>
-                      )}
-                    </>
-                  ) : (
-                    <section className="panel stack-sm">
-                      <p className="record-meta">No topics yet.</p>
-                      <div>
-                        <a href="/subjects" className="btn-primary btn-sm" onClick={(e) => handleNavClick(e, 'subjects')}>
-                          Go to subjects
-                        </a>
-                      </div>
-                    </section>
-                  )}
-                </div>
-              )}
+                      </section>
+                    )}
+                  </div>
+                )
+              })()}
 
               {view === 'progress' && (
                 <div className="stack-md">

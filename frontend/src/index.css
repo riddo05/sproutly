@@ -5178,6 +5178,316 @@ main { padding-bottom: 84px !important; }
   border-color: #b7dec3;
 }
 
+/* Study Buddy Chatbot UI for Teach Bleep */
+.chat-shell {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid var(--border, #cfe0d3);
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(15, 45, 25, 0.08);
+  overflow: hidden;
+}
+.chat-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.95rem 1.2rem;
+  background: linear-gradient(180deg, #f3faf5 0%, #eaf4ed 100%);
+  border-bottom: 1px solid var(--border, #cfe0d3);
+}
+.chat-buddy {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.chat-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #9fd0ae;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(31, 107, 67, 0.12);
+}
+.chat-avatar img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.chat-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  margin-right: 5px;
+}
+.chat-task-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 1.2rem;
+  background: #f8fcf9;
+  border-bottom: 1px solid var(--border, #e1ece3);
+}
+.chat-task-bar label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted, #4f6655);
+  white-space: nowrap;
+}
+.chat-task-bar select {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+  border-radius: 10px;
+}
+.chat-messages {
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  background: #fbfdfb;
+  min-height: 260px;
+  max-height: 480px;
+  overflow-y: auto;
+}
+.chat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.chat-row.user {
+  align-items: flex-end;
+}
+.chat-row.bleep {
+  align-items: flex-start;
+}
+.chat-bubble {
+  max-width: 86%;
+  padding: 0.8rem 1rem;
+  border-radius: 16px;
+  font-size: 0.93rem;
+  line-height: 1.52;
+}
+.chat-row.user .chat-bubble {
+  background: linear-gradient(135deg, #1f6b43 0%, #155333 100%);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+  box-shadow: 0 4px 12px rgba(21, 83, 51, 0.16);
+}
+.chat-row.bleep .chat-bubble {
+  background: #ffffff;
+  color: var(--ink, #161f18);
+  border: 1px solid var(--border, #d4e3d7);
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+.chat-chip {
+  border: 1px solid #c5decb;
+  background: #f3faf5;
+  color: #1c5c3a;
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+.chat-chip:hover {
+  background: #e2f3e7;
+  border-color: #1f6b43;
+}
+.chat-chip.starter {
+  background: #ffffff;
+  border-color: #d4e3d7;
+  color: #334155;
+}
+.chat-chip.starter:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+  padding: 0.9rem 1.1rem;
+  border-top: 1px solid var(--border, #cfe0d3);
+  background: #ffffff;
+}
+.chat-composer textarea {
+  flex: 1;
+  resize: none;
+  border-radius: 14px;
+  border: 1.5px solid var(--border, #cfe0d3);
+  background: #f7fbf8;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.93rem;
+  color: var(--ink, #161f18);
+  font-family: inherit;
+  line-height: 1.45;
+}
+.chat-composer textarea:focus {
+  outline: none;
+  border-color: #1f6b43;
+  background: #ffffff;
+}
+@media (max-width: 640px) {
+  .chat-topbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .chat-bubble {
+    max-width: 95%;
+  }
+  .chat-composer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .chat-composer .btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Compact Garden side guide (stages + freshness) */
+.scene-canvas-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 18px;
+  background: transparent;
+  overflow: hidden;
+}
+.scene-pure {
+  height: clamp(260px, 64vw, 560px);
+  max-height: 74vh;
+}
+.scene-inline {
+  height: clamp(220px, 46vw, 360px);
+}
+.garden-hover-tooltip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+  word-wrap: break-word;
+}
+.garden-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 1.25rem;
+  align-items: start;
+  padding-top: 1.25rem;
+  padding-bottom: 1rem;
+}
+.garden-guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+  font-size: 0.84rem;
+}
+.garden-guide-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.garden-guide-divider {
+  border-top: 1px solid var(--border, #d4e3d7);
+  padding-top: 0.8rem;
+}
+.garden-guide-heading {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #1f6b43;
+}
+.garden-stage-list {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  font-size: 0.8rem;
+  color: #334155;
+}
+.garden-stage-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.stage-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.stage-dot.s-seed { background: #a1887f; }
+.stage-dot.s-sprout { background: #8bc34a; }
+.stage-dot.s-young { background: #4caf50; }
+.stage-dot.s-bloom { background: #ec4899; }
+.stage-dot.s-tree { background: #14532d; }
+
+@media (max-width: 960px) {
+  .garden-layout-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding-top: 0.75rem;
+  }
+  .garden-stage-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.75rem;
+  }
+}
+@media (max-width: 560px) {
+  .scene-canvas-wrap {
+    border-radius: 14px;
+  }
+  .scene-pure {
+    height: clamp(240px, 68vw, 340px);
+  }
+  .scene-inline {
+    height: clamp(210px, 60vw, 290px);
+  }
+  .garden-hover-tooltip {
+    left: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .garden-stage-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 /* === Sproutly FAB & scrollbar polish === */
 @media (max-width: 759px) {

@@ -362,7 +362,7 @@ export default function GardenScene({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, cw, ch)
 
-      const scale = Math.min(cw / ART_W, ch / ART_H) * 0.92
+      const scale = Math.min(cw / ART_W, ch / ART_H) * (cw < 480 ? 0.98 : 0.92)
       const drawX = (cw - ART_W * scale) / 2
       const drawY = (ch - ART_H * scale) / 2
 
@@ -616,10 +616,10 @@ export default function GardenScene({
             ctx.save()
             ctx.font = '600 4.6px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
             const pct = Math.round((obj.topic.freshness ?? 0) * 100)
-            const label = `${obj.topic.name} · ${pct}%`
+            const label = `${obj.topic.name} · ${STAGE_NAMES[stageRow]} · ${pct}% fresh`
             const twPx = ctx.measureText(label).width + 6
-            const lx = obj.x - twPx / 2
-            const ly = obj.y - Math.max(12, cellH * (0.35 + (stageRow / 5) * 0.55)) - 9
+            const lx = Math.max(4, Math.min(ART_W - twPx - 4, obj.x - twPx / 2))
+            const ly = Math.max(4, obj.y - Math.max(12, cellH * (0.35 + (stageRow / 5) * 0.55)) - 9)
             ctx.fillStyle = 'rgba(255, 255, 255, 0.94)'
             ctx.strokeStyle = isHover ? '#16a34a' : '#2563eb'
             ctx.lineWidth = 0.55
@@ -630,7 +630,7 @@ export default function GardenScene({
             ctx.fillStyle = '#0f172a'
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
-            ctx.fillText(label, obj.x, ly + 4)
+            ctx.fillText(label, lx + twPx / 2, ly + 4)
             ctx.restore()
           }
         }
@@ -682,17 +682,7 @@ export default function GardenScene({
 
   return (
     <figure className="garden-figure" style={{ margin: 0, width: '100%' }}>
-      <div
-        className="scene"
-        style={{
-          position: 'relative',
-          width: '100%',
-          height: pure ? 'min(72vh, 580px)' : '360px',
-          borderRadius: '18px',
-          background: 'transparent',
-          overflow: 'hidden',
-        }}
-      >
+      <div className={`scene scene-canvas-wrap ${pure ? 'scene-pure' : 'scene-inline'}`}>
         <canvas
           ref={canvasRef}
           onMouseMove={handleMove}
@@ -706,6 +696,7 @@ export default function GardenScene({
             height: '100%',
             display: 'block',
             cursor: hovered ? 'pointer' : 'default',
+            touchAction: 'manipulation',
           }}
           aria-label="Your animated isometric study garden"
         />
@@ -726,21 +717,7 @@ export default function GardenScene({
         )}
 
         {hovered && (
-          <div
-            style={{
-              position: 'absolute',
-              left: 12,
-              bottom: 12,
-              padding: '8px 12px',
-              borderRadius: '12px',
-              background: 'rgba(255,255,255,0.94)',
-              border: '1px solid rgba(15,23,42,0.08)',
-              boxShadow: '0 8px 24px rgba(15,23,42,0.10)',
-              fontSize: '12px',
-              lineHeight: 1.35,
-              pointerEvents: 'none',
-            }}
-          >
+          <div className="garden-hover-tooltip">
             <strong style={{ display: 'block', color: '#0f172a' }}>{hovered.topic.name}</strong>
             <span style={{ color: '#475569' }}>
               {hovered.subjectName} · {hovered.stageName} · {Math.round((hovered.topic.freshness ?? 0) * 100)}% fresh
