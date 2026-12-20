@@ -1,4 +1,6 @@
-# Sproutly
+# Sproutly 
+Live - https://sprtly.vercel.app/welcome/
+
 
 Study planner, focus timer, Feynman Teach mode, and living isometric memory garden built by **Team Ragnarok** (**Shafayet Islam Shoroz** & **Ahmed Shahmir Riddo**).
 
@@ -19,21 +21,6 @@ Open two terminals from the project root.
 
 Open **http://localhost:5173** in your browser. (`http://127.0.0.1:8000` only serves the Django backend and legacy landing template.)
 
-## Notes for Riddo (After Pulling main)
-
-Your backend additions from commit `40e0e49` are already merged into this branch:
-- `garden/models.py` — `Subject.target_grade`
-- `garden/services.py` — `focus_leaderboard(...)` and focus-to-strength growth
-- `garden/api.py` & `garden/api_urls.py` — `/api/ranking/`
-- `frontend/src/api.js` — `api.ranking(period)`
-
-Before running `migrate`:
-1. Pull cleanly: `git fetch origin && git pull origin main`
-2. Check migrations (`0004_review.py` + `0005_subject_target_grade.py`):
-   `.venv/bin/python manage.py showmigrations garden`
-   If Django flags a migration branch conflict with `0004_subject_target_grade_grade.py`, run:
-   `.venv/bin/python manage.py makemigrations --merge`
-3. Test locally at `http://localhost:5173` (do not run `vercel --prod` on every edit — deploy only when we are ready).
 
 ## Project Structure
 
