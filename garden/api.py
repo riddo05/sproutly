@@ -914,77 +914,6 @@ def api_delete_my_review(request):
     return JsonResponse(payload)
 
 
-@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
-def api_subject_detail(request, pk):
-    unauth = _require_auth(request)
-    if unauth:
-        return unauth
-    subject = get_object_or_404(Subject, pk=pk, user=request.user)
-
-    if request.method == 'DELETE':
-        Task.objects.filter(subject=subject).delete()
-        subject.delete()
-        return JsonResponse({'ok': True, 'deleted_id': pk})
-
-    data = _json_body(request)
-    form = SubjectForm(
-        {
-            'name': (data.get('name') if 'name' in data else subject.name).strip(),
-            'exam_date': data.get('exam_date') if 'exam_date' in data else (subject.exam_date.isoformat() if subject.exam_date else None),
-        },
-        instance=subject,
-    )
-    if not form.is_valid():
-        return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
-    subject = form.save()
-    return JsonResponse({
-        'id': subject.id,
-        'name': subject.name,
-        'exam_date': subject.exam_date.isoformat() if subject.exam_date else None,
-    })
-
-
-@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
-def api_topic_detail(request, pk):
-    unauth = _require_auth(request)
-    if unauth:
-        return unauth
-    topic = get_object_or_404(Topic, pk=pk, subject__user=request.user)
-
-    if request.method == 'DELETE':
-        topic.delete()
-        return JsonResponse({'ok': True, 'deleted_id': pk})
-
-    data = _json_body(request)
-    form = TopicForm(
-        {
-            'subject': data.get('subject_id') or data.get('subject') or topic.subject_id,
-            'name': (data.get('name') if 'name' in data else topic.name).strip(),
-            'keywords': (data.get('keywords') if 'keywords' in data else topic.keywords).strip(),
-        },
-        instance=topic,
-        user=request.user,
-    )
-    if not form.is_valid():
-        return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
-    topic = form.save()
-    try:
-        f = freshness(topic)
-    except Exception:
-        f = 0.0
-    return JsonResponse({
-        'id': topic.id,
-        'subject_id': topic.subject_id,
-        'subject_name': topic.subject.name,
-        'name': topic.name,
-        'keywords': topic.keywords,
-        'strength': round(topic.strength, 2),
-        'freshness': round(f, 3),
-        'fresh': round(f, 3),
-        'stage': get_stage(f),
-        'last_reviewed': topic.last_reviewed.isoformat(),
-    })
-
 
 # ---------------------------------------------------------------------------
 # Fast single-request bootstrap (reduces 4 Vercel/Turso round-trips to 1)
@@ -1074,7 +1003,7 @@ def api_bootstrap(request):
     })
 
 
-@require_http_methods(['PATCH', 'PUT', 'DELETE'])
+@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
 def api_subject_detail(request, pk):
     unauth = _require_auth(request)
     if unauth:
@@ -1092,7 +1021,7 @@ def api_subject_detail(request, pk):
     data = _json_body(request)
     form = SubjectForm(
         {
-            'name': (data.get('name') if 'name' in data else subject.name) or '',
+            'name': ((data.get('name') if 'name' in data else subject.name) or '').strip(),
             'exam_date': data.get('exam_date') if 'exam_date' in data else (
                 subject.exam_date.isoformat() if subject.exam_date else None
             ),
@@ -1109,7 +1038,7 @@ def api_subject_detail(request, pk):
     })
 
 
-@require_http_methods(['PATCH', 'PUT', 'DELETE'])
+@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
 def api_topic_detail(request, pk):
     unauth = _require_auth(request)
     if unauth:
@@ -1124,8 +1053,8 @@ def api_topic_detail(request, pk):
     form = TopicForm(
         {
             'subject': data.get('subject_id') or data.get('subject') or topic.subject_id,
-            'name': (data.get('name') if 'name' in data else topic.name) or '',
-            'keywords': (data.get('keywords') if 'keywords' in data else topic.keywords) or '',
+            'name': ((data.get('name') if 'name' in data else topic.name) or '').strip(),
+            'keywords': ((data.get('keywords') if 'keywords' in data else topic.keywords) or '').strip(),
         },
         instance=topic,
         user=request.user,

@@ -1,4 +1,4 @@
-const CACHE_PREFIX = 'sproutly_bootstrap_v1_'
+const CACHE_PREFIX = 'sproutly_bootstrap_v1:'
 
 export function readBootstrapCache(userId) {
   if (!userId) return null

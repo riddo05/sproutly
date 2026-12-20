@@ -207,6 +207,7 @@ export default function GardenScene({
           topic,
           subjectName: subj.name,
           species: TOPIC_SPECIES[seed % TOPIC_SPECIES.length],
+          realStage: resolveStageIndex(topic),
           slot: TOPIC_SLOTS[list.length % TOPIC_SLOTS.length],
           phase: (seed % 120) / 10,
         })

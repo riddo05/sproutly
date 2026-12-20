@@ -73,7 +73,7 @@ export default function BleepAssistant({
   const summary = useMemo(() => {
     const healthPct = Math.round((dashboard?.garden?.health ?? 0) * 100)
     const dueTopics = dashboard?.today_items || []
-    const focusMin = dashboard?.focus_minutes_week ?? dashboard?.focus_week ?? 0
+    const focusMin = dashboard?.week_minutes ?? dashboard?.focus_minutes_week ?? dashboard?.focus_week ?? 0
     const overdueTasks = tasks.filter((t) => !t.done && t.overdue)
     const openTasks = tasks.filter((t) => !t.done)
     const doneTasks = tasks.filter((t) => t.done)
