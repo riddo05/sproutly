@@ -215,3 +215,20 @@ LOGGING = {
         },
     },
 }
+
+
+# Workaround for django_libsql bug: Turso /v1/execute expects "float", not "real"
+try:
+    import django_libsql.base as _libsql_base
+
+    _orig_py_to_turso = _libsql_base._py_value_to_turso_type
+
+    def _patched_py_to_turso(value):
+        res = _orig_py_to_turso(value)
+        if isinstance(res, dict) and res.get("type") == "real":
+            res["type"] = "float"
+        return res
+
+    _libsql_base._py_value_to_turso_type = _patched_py_to_turso
+except ImportError:
+    pass
