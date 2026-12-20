@@ -134,9 +134,9 @@ CACHES = {
 }
 
 # Authentication URLs
-LOGIN_URL = 'accounts:login'
-LOGIN_REDIRECT_URL = 'workspace:home'
-LOGOUT_REDIRECT_URL = 'accounts:login'
+LOGIN_URL = '/signin'
+LOGIN_REDIRECT_URL = '/today'
+LOGOUT_REDIRECT_URL = '/welcome/'
 
 # Email backend: Resend in prod when RESEND_API_KEY is present, console in local dev
 RESEND_API_KEY = os.getenv('RESEND_API_KEY', '').strip()
