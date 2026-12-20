@@ -13,10 +13,11 @@ const ALL_ROUTES = [
   { id: 'progress', path: '/progress', label: 'Progress' },
   { id: 'subjects', path: '/subjects', label: 'Subjects' },
   { id: 'work', path: '/work', label: 'My work' },
+  { id: 'ranking', path: '/ranking', label: 'Ranking' },
   { id: 'settings', path: '/settings', label: 'Settings' },
 ]
 
-const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work']
+const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work', 'ranking']
 
 const PATH_TO_VIEW = Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id]))
 const VIEW_TO_PATH = Object.fromEntries(ALL_ROUTES.map((item) => [item.id, item.path]))
@@ -1004,6 +1005,9 @@ export default function App() {
   const [selectedTopicId, setSelectedTopicId] = useState('')
   const [selectedTaskId, setSelectedTaskId] = useState('')
   const [workTaskForms, setWorkTaskForms] = useState({})
+  const [rankingPeriod, setRankingPeriod] = useState('weekly')
+  const [rankingData, setRankingData] = useState(null)
+  const [rankingLoading, setRankingLoading] = useState(false)
   const [addingTopicForSubject, setAddingTopicForSubject] = useState(null)
   const [addingSubjectOpen, setAddingSubjectOpen] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState(null)
@@ -1371,6 +1375,26 @@ export default function App() {
       showFlash(err.message, 'error')
     }
   }
+
+  const loadRanking = useCallback(async (period = rankingPeriod) => {
+    setRankingLoading(true)
+    try {
+      const rank = await api.ranking(period)
+      setRankingData(rank)
+    } catch (err) {
+      showFlash(err.message || 'Could not load ranking.', 'error')
+    } finally {
+      setRankingLoading(false)
+    }
+  }, [rankingPeriod, showFlash])
+
+  useEffect(() => {
+    if (!user?.id) {
+      setRankingData(null)
+      return
+    }
+    api.ranking(rankingPeriod).then(setRankingData).catch(() => {})
+  }, [user?.id, rankingPeriod])
 
   async function handleAddSubject(e) {
     e.preventDefault()
@@ -2968,6 +2992,72 @@ export default function App() {
                 </div>
               )}
 
+              {view === 'ranking' && (
+                <div style={{ maxWidth: '720px', margin: '0 auto', width: '100%' }} className="stack-md">
+                  <div className="page-header spread-row">
+                    <div>
+                      <h1 className="page-title">Student Focus Ranking</h1>
+                      <p className="page-lead">
+                        Ranked by total focus time logged
+                        {rankingData?.current_user_rank ? ` · You are #${rankingData.current_user_rank}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="ranking-tabs" role="tablist" aria-label="Ranking period">
+                      {[
+                        { id: 'daily', label: 'Daily' },
+                        { id: 'weekly', label: 'Weekly' },
+                        { id: 'all_time', label: 'All time' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={rankingPeriod === tab.id}
+                          className={`ranking-tab ${rankingPeriod === tab.id ? 'active' : ''}`}
+                          onClick={() => {
+                            setRankingPeriod(tab.id)
+                            loadRanking(tab.id)
+                          }}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="panel stack-sm">
+                    {rankingLoading && !rankingData?.entries?.length ? (
+                      <p className="record-meta">Loading ranking…</p>
+                    ) : rankingData?.entries?.length ? (
+                      <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                        {rankingData.entries.map((entry) => (
+                          <li
+                            key={entry.username}
+                            className={`ranking-row ${entry.is_current_user ? 'me' : ''}`}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                              <span className="ranking-rank">{entry.rank}</span>
+                              <div style={{ minWidth: 0 }}>
+                                <p className="record-title" style={{ margin: 0 }}>
+                                  {entry.display_name}
+                                  {entry.is_current_user ? ' (You)' : ''}
+                                </p>
+                                <p className="record-meta" style={{ margin: 0 }}>@{entry.username}</p>
+                              </div>
+                            </div>
+                            <span className="status-badge healthy tabular">{entry.minutes} min</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="record-meta">No focus time logged yet for this period.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+
               {view === 'settings' && (
                 <div className="stack-md">
                   <div className="page-header">
@@ -3167,6 +3257,7 @@ export default function App() {
                 <li><a href="/progress" onClick={(e) => handleNavClick(e, 'progress')}>Progress</a></li>
                 <li><a href="/subjects" onClick={(e) => handleNavClick(e, 'subjects')}>Subjects</a></li>
                 <li><a href="/work" onClick={(e) => handleNavClick(e, 'work')}>My work</a></li>
+                <li><a href="/ranking" onClick={(e) => handleNavClick(e, 'ranking')}>Ranking</a></li>
                 <li><a href="/settings" onClick={(e) => handleNavClick(e, 'settings')}>Settings</a></li>
               </ul>
             </nav>
