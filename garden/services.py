@@ -9,9 +9,7 @@ from .models import Exam, StudyEvent, Subject, Task, Topic
 
 
 def record_event(user, kind, topic=None, task=None, minutes=0, score=None):
-    """Save a StudyEvent and raise topic.strength after a 'check' event.
-    Focus credit is capped at 25 minutes per topic per day.
-    """
+    """Save a StudyEvent and grow topic.strength from focus time and check scores."""
     if kind == 'focus' and topic is not None and minutes > 0:
         today = timezone.localdate()
         used_today = (
@@ -35,7 +33,10 @@ def record_event(user, kind, topic=None, task=None, minutes=0, score=None):
     )
     if topic is not None:
         topic.last_reviewed = event.created_at
-        if kind == 'check' and score is not None:
+        if kind == 'focus' and minutes > 0:
+            # Plants grow steadily with focus time logged
+            topic.strength = min(30, topic.strength + (minutes / 25.0) * 1.5)
+        elif kind == 'check' and score is not None:
             topic.strength = min(30, topic.strength * (1 + score / 60))
         topic.save(update_fields=['last_reviewed', 'strength'])
     return event
@@ -538,3 +539,61 @@ def tonight_plan(user, minutes=60):
             used_minutes += item['minutes']
 
     return {'minutes': minutes, 'items': selected}
+
+
+def focus_leaderboard(current_user, period='weekly'):
+    """Rank active students by total focus minutes for daily, weekly, or all_time."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    if period not in ('daily', 'weekly', 'all_time'):
+        period = 'weekly'
+
+    today = timezone.localdate()
+    event_filter = Q(garden_events__kind='focus')
+    if period == 'daily':
+        event_filter &= Q(garden_events__created_at__date=today)
+    elif period == 'weekly':
+        event_filter &= Q(garden_events__created_at__date__gte=today - timedelta(days=6))
+
+    User = get_user_model()
+    rows = (
+        User.objects.filter(is_active=True)
+        .select_related('profile')
+        .annotate(total_minutes=Sum('garden_events__minutes', filter=event_filter))
+    )
+
+    ranked = []
+    for u in rows:
+        mins = u.total_minutes or 0
+        profile = getattr(u, 'profile', None)
+        label = (profile.display_name if profile and profile.display_name else u.username)
+        ranked.append({
+            'user_id': u.id,
+            'username': u.username,
+            'display_name': label,
+            'minutes': mins,
+            'is_current_user': u.id == current_user.id,
+        })
+
+    ranked.sort(key=lambda r: (-r['minutes'], r['username'].lower()))
+
+    entries = []
+    current_user_rank = None
+    for idx, row in enumerate(ranked, start=1):
+        entry = {
+            'rank': idx,
+            'display_name': row['display_name'],
+            'username': row['username'],
+            'minutes': row['minutes'],
+            'is_current_user': row['is_current_user'],
+        }
+        if row['is_current_user']:
+            current_user_rank = idx
+        entries.append(entry)
+
+    return {
+        'period': period,
+        'current_user_rank': current_user_rank,
+        'entries': entries[:20],
+    }

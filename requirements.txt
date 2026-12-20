@@ -7,3 +7,4 @@ resend==2.42.0
 gunicorn==23.0.0
 whitenoise==6.11.0
 pillow==11.3.0
+django-libsql-backend

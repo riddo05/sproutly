@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout as auth_logout
 from django.core.cache import cache
 from django.db import connection
 from django.contrib.auth.models import User
-from django.db.models import F, Max, Q
+from django.db.models import Avg, F, Max, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -19,9 +19,10 @@ from accounts.models import Profile, UserSettings
 
 from .ai import ask_bleep
 from .forms import SubjectForm, TaskForm, TopicForm
-from .models import Exam, StudyEvent, Subject, Task, TeachAttempt, Topic
+from .models import Exam, Review, StudyEvent, Subject, Task, TeachAttempt, Topic
 from .services import (
     exam_readiness,
+    focus_leaderboard,
     freshness,
     garden_state,
     get_stage,
@@ -410,7 +411,10 @@ def api_topics(request):
     if not form.is_valid():
         return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
     topic = form.save()
-    f = freshness(topic)
+    try:
+        f = freshness(topic)
+    except Exception:
+        f = 0.0
     return JsonResponse({
         'id': topic.id,
         'subject_id': topic.subject_id,
@@ -553,7 +557,7 @@ def api_progress(request):
     weak_plants = []
 
     for topic in topics:
-        f = freshness(topic)
+        f = freshness(topic, topic_events(topic))
         freshness_values.append(f)
         if f < 0.5:
             weak_plants.append({
@@ -728,3 +732,341 @@ def api_tonight(request):
         minutes = 60
 
     return JsonResponse(tonight_plan(request.user, minutes=minutes))
+
+
+# ---------------------------------------------------------------------------
+# Community Reviews (real signed-in student reviews shared across landing & app)
+# ---------------------------------------------------------------------------
+
+def _serialize_review(review, current_user_id=None):
+    profile = getattr(review.user, 'profile', None)
+    display_name = (profile.display_name if profile and profile.display_name else '').strip()
+    name = display_name or review.user.get_full_name().strip() or review.user.username
+    parts = [p for p in name.split() if p]
+    initials = ((parts[0][0] + parts[-1][0]) if len(parts) > 1 else name[:2]).upper()
+    return {
+        'id': review.id,
+        'author_name': name,
+        'username': review.user.username,
+        'initials': initials,
+        'avatar_url': profile.avatar_url if profile else '',
+        'rating': review.rating,
+        'comment': review.comment,
+        'created_at': review.created_at.isoformat(),
+        'updated_at': review.updated_at.isoformat(),
+        'is_mine': current_user_id is not None and review.user_id == current_user_id,
+    }
+
+
+def _reviews_payload(request):
+    uid = request.user.id if request.user.is_authenticated else None
+    qs = Review.objects.select_related('user', 'user__profile').order_by('-updated_at')
+    reviews = [_serialize_review(r, uid) for r in qs[:50]]
+    agg = Review.objects.aggregate(avg=Avg('rating'))
+    avg_rating = round(float(agg['avg']), 1) if agg['avg'] is not None else 0.0
+    total_count = Review.objects.count()
+    my_review = None
+    if uid is not None:
+        mine = Review.objects.select_related('user', 'user__profile').filter(user_id=uid).first()
+        if mine:
+            my_review = _serialize_review(mine, uid)
+    return {
+        'reviews': reviews,
+        'average_rating': avg_rating,
+        'total_count': total_count,
+        'my_review': my_review,
+    }
+
+
+@ensure_csrf_cookie
+@require_http_methods(['GET', 'POST'])
+def api_reviews(request):
+    if request.method == 'GET':
+        return JsonResponse(_reviews_payload(request))
+
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+
+    # Gentle per-user rate limit: max 10 review edits per 10 minutes
+    rate_key = f'review_rl:{request.user.id}'
+    hits = cache.get(rate_key, 0)
+    if hits >= 10:
+        return JsonResponse({'error': 'Too many updates. Please wait a few minutes.'}, status=429)
+
+    data = _json_body(request)
+    try:
+        rating = int(data.get('rating'))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Please pick a rating from 1 to 5 stars.'}, status=400)
+    if not (1 <= rating <= 5):
+        return JsonResponse({'error': 'Rating must be between 1 and 5.'}, status=400)
+
+    comment = (data.get('comment') or '').strip()
+    if len(comment) < 10:
+        return JsonResponse({'error': 'Please write at least 10 characters in your review.'}, status=400)
+    if len(comment) > 600:
+        return JsonResponse({'error': 'Reviews must be 600 characters or fewer.'}, status=400)
+
+    Review.objects.update_or_create(
+        user=request.user,
+        defaults={'rating': rating, 'comment': comment},
+    )
+    cache.set(rate_key, hits + 1, timeout=600)
+    payload = _reviews_payload(request)
+    payload['ok'] = True
+    return JsonResponse(payload)
+
+
+@require_POST
+def api_delete_my_review(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    Review.objects.filter(user=request.user).delete()
+    payload = _reviews_payload(request)
+    payload['ok'] = True
+    return JsonResponse(payload)
+
+
+@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
+def api_subject_detail(request, pk):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    subject = get_object_or_404(Subject, pk=pk, user=request.user)
+
+    if request.method == 'DELETE':
+        subject.delete()
+        return JsonResponse({'ok': True, 'deleted_id': pk})
+
+    data = _json_body(request)
+    form = SubjectForm(
+        {
+            'name': (data.get('name') if 'name' in data else subject.name).strip(),
+            'exam_date': data.get('exam_date') if 'exam_date' in data else (subject.exam_date.isoformat() if subject.exam_date else None),
+        },
+        instance=subject,
+    )
+    if not form.is_valid():
+        return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
+    subject = form.save()
+    return JsonResponse({
+        'id': subject.id,
+        'name': subject.name,
+        'exam_date': subject.exam_date.isoformat() if subject.exam_date else None,
+    })
+
+
+@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
+def api_topic_detail(request, pk):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    topic = get_object_or_404(Topic, pk=pk, subject__user=request.user)
+
+    if request.method == 'DELETE':
+        topic.delete()
+        return JsonResponse({'ok': True, 'deleted_id': pk})
+
+    data = _json_body(request)
+    form = TopicForm(
+        {
+            'subject': data.get('subject_id') or data.get('subject') or topic.subject_id,
+            'name': (data.get('name') if 'name' in data else topic.name).strip(),
+            'keywords': (data.get('keywords') if 'keywords' in data else topic.keywords).strip(),
+        },
+        instance=topic,
+        user=request.user,
+    )
+    if not form.is_valid():
+        return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
+    topic = form.save()
+    try:
+        f = freshness(topic)
+    except Exception:
+        f = 0.0
+    return JsonResponse({
+        'id': topic.id,
+        'subject_id': topic.subject_id,
+        'subject_name': topic.subject.name,
+        'name': topic.name,
+        'keywords': topic.keywords,
+        'strength': round(topic.strength, 2),
+        'freshness': round(f, 3),
+        'fresh': round(f, 3),
+        'stage': get_stage(f),
+        'last_reviewed': topic.last_reviewed.isoformat(),
+    })
+
+
+# ---------------------------------------------------------------------------
+# Fast single-request bootstrap (reduces 4 Vercel/Turso round-trips to 1)
+# ---------------------------------------------------------------------------
+
+def _build_subjects_payload(user, flat_topics=None):
+    if flat_topics is None:
+        flat_topics = _serialize_topics(user)
+    by_subject = defaultdict(list)
+    for item in flat_topics:
+        by_subject[item['subject_id']].append(
+            {k: v for k, v in item.items() if k != 'subject_name'}
+        )
+    result = [
+        {
+            'id': s.id,
+            'name': s.name,
+            'exam_date': s.exam_date.isoformat() if s.exam_date else None,
+            'topics': by_subject.get(s.id, []),
+        }
+        for s in Subject.objects.filter(user=user).order_by('name')
+    ]
+    return {'subjects': result, 'topics': flat_topics}
+
+
+def _build_progress_payload(user, flat_topics=None, serialized_tasks=None):
+    if flat_topics is None:
+        flat_topics = _serialize_topics(user)
+    if serialized_tasks is None:
+        serialized_tasks = _serialize_tasks(user)
+
+    freshness_values = []
+    weak_plants = []
+    for t in flat_topics:
+        f = t.get('freshness', 0.0)
+        freshness_values.append(f)
+        if f < 0.5:
+            weak_plants.append({
+                'id': t['id'],
+                'name': t['name'],
+                'subject': t.get('subject_name', ''),
+                'freshness_pct': round(f * 100),
+            })
+
+    weak_plants.sort(key=lambda item: item['freshness_pct'])
+    avg_freshness_pct = (
+        round((sum(freshness_values) / len(freshness_values)) * 100)
+        if freshness_values else 0
+    )
+
+    attempts_qs = TeachAttempt.objects.filter(topic__subject__user=user)
+    best_scores = list(
+        attempts_qs.values('topic_id').annotate(best=Max('score')).values_list('best', flat=True)
+    )
+    avg_best_score = round(sum(best_scores) / len(best_scores)) if best_scores else 0
+    tasks_done = sum(1 for item in serialized_tasks if item.get('done'))
+
+    return {
+        'avg_freshness_pct': avg_freshness_pct,
+        'tasks_done': tasks_done,
+        'tasks_total': len(serialized_tasks),
+        'teach_attempts_count': attempts_qs.count(),
+        'avg_best_score': avg_best_score,
+        'has_attempts': bool(best_scores),
+        'weak_plants': weak_plants,
+    }
+
+
+@require_GET
+def api_bootstrap(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    user = request.user
+    dashboard = _serialize_dashboard(user)
+    flat_topics = _serialize_topics(user)
+    subjects_payload = _build_subjects_payload(user, flat_topics=flat_topics)
+    tasks_list = _serialize_tasks(user)
+    progress_payload = _build_progress_payload(
+        user, flat_topics=flat_topics, serialized_tasks=tasks_list
+    )
+    return JsonResponse({
+        'dashboard': dashboard,
+        'subjects': subjects_payload,
+        'tasks': {'tasks': tasks_list},
+        'progress': progress_payload,
+    })
+
+
+@require_http_methods(['PATCH', 'PUT', 'DELETE'])
+def api_subject_detail(request, pk):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    subject = get_object_or_404(Subject, pk=pk, user=request.user)
+
+    if request.method == 'DELETE':
+        subject.delete()
+        return JsonResponse({'deleted': True, 'id': pk})
+
+    data = _json_body(request)
+    form = SubjectForm(
+        {
+            'name': (data.get('name') if 'name' in data else subject.name) or '',
+            'exam_date': data.get('exam_date') if 'exam_date' in data else (
+                subject.exam_date.isoformat() if subject.exam_date else None
+            ),
+        },
+        instance=subject,
+    )
+    if not form.is_valid():
+        return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
+    subject = form.save()
+    return JsonResponse({
+        'id': subject.id,
+        'name': subject.name,
+        'exam_date': subject.exam_date.isoformat() if subject.exam_date else None,
+    })
+
+
+@require_http_methods(['PATCH', 'PUT', 'DELETE'])
+def api_topic_detail(request, pk):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    topic = get_object_or_404(Topic, pk=pk, subject__user=request.user)
+
+    if request.method == 'DELETE':
+        topic.delete()
+        return JsonResponse({'deleted': True, 'id': pk})
+
+    data = _json_body(request)
+    form = TopicForm(
+        {
+            'subject': data.get('subject_id') or data.get('subject') or topic.subject_id,
+            'name': (data.get('name') if 'name' in data else topic.name) or '',
+            'keywords': (data.get('keywords') if 'keywords' in data else topic.keywords) or '',
+        },
+        instance=topic,
+        user=request.user,
+    )
+    if not form.is_valid():
+        return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
+    topic = form.save()
+    events = topic_events(topic)
+    f = freshness(topic, events)
+    return JsonResponse({
+        'id': topic.id,
+        'subject_id': topic.subject_id,
+        'subject_name': topic.subject.name,
+        'name': topic.name,
+        'keywords': topic.keywords,
+        'strength': round(topic.strength, 2),
+        'freshness': round(f, 3),
+        'fresh': round(f, 3),
+        'stage': get_stage(f),
+        'last_reviewed': topic.last_reviewed.isoformat(),
+    })
+
+
+@require_GET
+def api_ranking(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+
+    period = request.GET.get('period', 'weekly')
+    if period not in ('daily', 'weekly', 'all_time'):
+        period = 'weekly'
+
+    return JsonResponse(focus_leaderboard(request.user, period=period))

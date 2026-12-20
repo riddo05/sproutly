@@ -80,8 +80,18 @@ TEMPLATES = [
 WSGI_APPLICATION = 'sproutly.wsgi.application'
 ASGI_APPLICATION = 'sproutly.asgi.application'
 
+TURSO_DATABASE_URL = os.getenv('TURSO_DATABASE_URL', '').strip()
+TURSO_AUTH_TOKEN = os.getenv('TURSO_AUTH_TOKEN', '').strip()
 DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
-if DATABASE_URL:
+if TURSO_DATABASE_URL:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django_libsql',
+            'NAME': TURSO_DATABASE_URL,
+            'AUTH_TOKEN': TURSO_AUTH_TOKEN,
+        }
+    }
+elif DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.config(
             default=DATABASE_URL,

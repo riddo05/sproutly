@@ -52,6 +52,7 @@ export const api = {
   register: (payload) => apiRequest('/auth/register/', { method: 'POST', body: payload }),
   logout: () => apiRequest('/auth/logout/', { method: 'POST' }),
 
+  bootstrap: () => apiRequest('/bootstrap/'),
   dashboard: () => apiRequest('/dashboard/'),
   garden: () => apiRequest('/garden/'),
   nextDay: () => apiRequest('/garden/next-day/', { method: 'POST' }),
@@ -59,7 +60,11 @@ export const api = {
 
   subjects: () => apiRequest('/subjects/'),
   createSubject: (payload) => apiRequest('/subjects/', { method: 'POST', body: payload }),
+  updateSubject: (id, payload) => apiRequest(`/subjects/${id}/`, { method: 'PATCH', body: payload }),
+  deleteSubject: (id) => apiRequest(`/subjects/${id}/`, { method: 'DELETE' }),
   createTopic: (payload) => apiRequest('/topics/', { method: 'POST', body: payload }),
+  updateTopic: (id, payload) => apiRequest(`/topics/${id}/`, { method: 'PATCH', body: payload }),
+  deleteTopic: (id) => apiRequest(`/topics/${id}/`, { method: 'DELETE' }),
 
   tasks: () => apiRequest('/tasks/'),
   createTask: (payload) => apiRequest('/tasks/', { method: 'POST', body: payload }),
@@ -68,7 +73,12 @@ export const api = {
   logFocus: (payload) => apiRequest('/focus/', { method: 'POST', body: payload }),
   teach: (payload) => apiRequest('/teach/', { method: 'POST', body: payload }),
   progress: () => apiRequest('/progress/'),
+  ranking: (period = 'weekly') => apiRequest(`/ranking/?period=${encodeURIComponent(period)}`),
 
   updateProfile: (payload) => apiRequest('/profile/', { method: 'POST', body: payload }),
   updateSettings: (payload) => apiRequest('/settings/', { method: 'POST', body: payload }),
+
+  reviews: () => apiRequest('/reviews/'),
+  submitReview: (payload) => apiRequest('/reviews/', { method: 'POST', body: payload }),
+  deleteMyReview: () => apiRequest('/reviews/mine/', { method: 'POST' }),
 }

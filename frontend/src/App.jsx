@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import GardenScene from './components/GardenScene'
+import BleepAssistant from './components/BleepAssistant'
+import NestedWorkTree from './components/NestedWorkTree'
+import { ECOSYSTEM_EVENT } from './ecosystem'
 
 const ALL_ROUTES = [
   { id: 'today', path: '/', label: 'Today' },
@@ -25,6 +28,74 @@ function getViewFromLocation() {
 
 /* Custom Sproutly seedling mark matching user's uploaded icon */
 const TUTORIAL_KEY_PREFIX = 'sproutly_tutorial_seen_v1:'
+
+
+const PAGE_TOURS = {
+  garden: [
+    {
+      selector: '.garden-figure, .scene',
+      title: 'Your living garden',
+      body: 'Every topic grows from seed to mature tree, bush, or flower based on recall freshness and study consistency.',
+    },
+    {
+      selector: 'button[aria-label*="timelapse"]',
+      title: 'Growth timelapse',
+      body: 'Tap Timelapse anytime to watch your entire meadow grow organically from seed to full bloom.',
+    },
+  ],
+  focus: [
+    {
+      selector: 'main h1, .page-title',
+      title: 'Focus sessions',
+      body: 'Pick a topic and run a distraction-free timer. Finishing a session waters that topic in your garden.',
+    },
+  ],
+  teach: [
+    {
+      selector: 'main h1, .page-title',
+      title: 'Teach Bleep',
+      body: 'Explain a topic in your own words. Bleep grades your understanding and boosts recall freshness.',
+    },
+  ],
+  work: [
+    {
+      selector: '.nwt-search',
+      title: 'Instant search',
+      body: 'Filter across every subject, chapter, task, note, and due review item in real time.',
+    },
+    {
+      selector: '.nwt-left',
+      title: 'Nested work tree',
+      body: 'Your subjects, chapters, and tasks stay cleanly nested here. Tick boxes to mark items done or edit inline.',
+    },
+    {
+      selector: '.nwt-right',
+      title: 'Quick Add panel',
+      body: 'Switch between Subject, Chapter, and Task to add new items without leaving the page.',
+    },
+  ],
+  progress: [
+    {
+      selector: 'main h1, .page-title',
+      title: 'Recall progress',
+      body: 'Track your focus minutes, mastery trends, and recall health across every subject over time.',
+    },
+  ],
+  subjects: [
+    {
+      selector: 'main h1, .page-title',
+      title: 'Subjects & topics',
+      body: 'Create, rename, or delete subjects and topics to keep your study garden organized.',
+    },
+  ],
+  settings: [
+    {
+      selector: 'main h1, .page-title',
+      title: 'Account & preferences',
+      body: 'Update your study goals, notifications, export data, or customize your Sproutly experience.',
+    },
+  ],
+}
 
 const TUTORIAL_STEPS = [
   {
@@ -524,6 +595,139 @@ export default function App() {
   const [cookieConsent, setCookieConsent] = useState(() => readCookieConsent())
   const [showCookieModal, setShowCookieModal] = useState(false)
   const [showTutorial, setShowTutorial] = useState(false)
+  const [editingSubjectId, setEditingSubjectId] = useState(null)
+  const [editSubjectForm, setEditSubjectForm] = useState({ name: '', exam_date: '' })
+  const [editingTopicId, setEditingTopicId] = useState(null)
+  const [editTopicForm, setEditTopicForm] = useState({ name: '', keywords: '', subject_id: '' })
+
+  async function handleSaveSubjectEdit(e, subjectId) {
+    e.preventDefault()
+    try {
+      await api.updateSubject(subjectId, {
+        name: editSubjectForm.name.trim(),
+        exam_date: editSubjectForm.exam_date || null,
+      })
+      setEditingSubjectId(null)
+      showFlash('Subject updated.')
+      await loadAllData()
+    } catch (err) {
+      showFlash(err.message || 'Could not update subject.', 'error')
+    }
+  }
+
+  async function handleDeleteSubject(subject) {
+    if (!window.confirm(`Delete "${subject.name}" and all its topics?`)) return
+    try {
+      await api.deleteSubject(subject.id)
+      showFlash(`Deleted "${subject.name}".`)
+      await loadAllData()
+    } catch (err) {
+      showFlash(err.message || 'Could not delete subject.', 'error')
+    }
+  }
+
+  async function handleSaveTopicEdit(e, topicId) {
+    e.preventDefault()
+    try {
+      await api.updateTopic(topicId, {
+        name: editTopicForm.name.trim(),
+        keywords: editTopicForm.keywords.trim(),
+        subject_id: editTopicForm.subject_id,
+      })
+      setEditingTopicId(null)
+      showFlash('Topic updated.')
+      await loadAllData()
+    } catch (err) {
+      showFlash(err.message || 'Could not update topic.', 'error')
+    }
+  }
+
+  async function handleDeleteTopic(topic) {
+    if (!window.confirm(`Delete topic "${topic.name}"?`)) return
+    try {
+      await api.deleteTopic(topic.id)
+      showFlash(`Deleted "${topic.name}".`)
+      await loadAllData()
+    } catch (err) {
+      showFlash(err.message || 'Could not delete topic.', 'error')
+    }
+  }
+
+  const [showReviewPrompt, setShowReviewPrompt] = useState(false)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewSaving, setReviewSaving] = useState(false)
+  const [reviewError, setReviewError] = useState('')
+
+  useEffect(() => {
+    if (!user?.id) {
+      setShowReviewPrompt(false)
+      return
+    }
+    const seenKey = `sproutly_first_seen_${user.id}`
+    const snoozeKey = `sproutly_review_snooze_${user.id}`
+    const doneKey = `sproutly_review_done_${user.id}`
+    if (localStorage.getItem(doneKey)) return
+
+    let firstSeen = Number(localStorage.getItem(seenKey) || 0)
+    if (!firstSeen) {
+      firstSeen = Date.now()
+      localStorage.setItem(seenKey, String(firstSeen))
+    }
+
+    const TWO_HOURS = 2 * 60 * 60 * 1000
+    const DAY = 24 * 60 * 60 * 1000
+    const snoozedAt = Number(localStorage.getItem(snoozeKey) || 0)
+    if (snoozedAt && Date.now() - snoozedAt < DAY) return
+
+    const checkAndShow = () => {
+      api.reviews()
+        .then((res) => {
+          if (res?.my_review) {
+            localStorage.setItem(doneKey, '1')
+          } else {
+            setShowReviewPrompt(true)
+          }
+        })
+        .catch(() => {})
+    }
+
+    const remaining = Math.max(0, TWO_HOURS - (Date.now() - firstSeen))
+    if (remaining === 0) {
+      const t = setTimeout(checkAndShow, 12000)
+      return () => clearTimeout(t)
+    }
+    const t = setTimeout(checkAndShow, remaining)
+    return () => clearTimeout(t)
+  }, [user?.id])
+
+  function snoozeReviewPrompt() {
+    if (user?.id) {
+      localStorage.setItem(`sproutly_review_snooze_${user.id}`, String(Date.now()))
+    }
+    setShowReviewPrompt(false)
+  }
+
+  async function submitInAppReview(e) {
+    e.preventDefault()
+    setReviewError('')
+    if (reviewComment.trim().length < 10) {
+      setReviewError('Please write at least 10 characters.')
+      return
+    }
+    setReviewSaving(true)
+    try {
+      await api.submitReview({ rating: reviewRating, comment: reviewComment.trim() })
+      if (user?.id) localStorage.setItem(`sproutly_review_done_${user.id}`, '1')
+      setShowReviewPrompt(false)
+      setReviewComment('')
+      showFlash('Thanks! Your review is now live on the Sproutly welcome page.')
+    } catch (err) {
+      setReviewError(err.message || 'Could not post review.')
+    } finally {
+      setReviewSaving(false)
+    }
+  }
   const [tutorialStep, setTutorialStep] = useState(0)
   const [cookieDraft, setCookieDraft] = useState(() => ({
     preferences: readCookieConsent()?.preferences ?? true,
@@ -542,6 +746,7 @@ export default function App() {
   const [stageTransition, setStageTransition] = useState(null)
   const [inspectedTopic, setInspectedTopic] = useState(null)
   const [highlightNext, setHighlightNext] = useState(false)
+  const [, setEcoTick] = useState(0)
 
   const [authForm, setAuthForm] = useState({ username: '', email: '', password: '' })
   const [authBusy, setAuthBusy] = useState(false)
@@ -667,30 +872,43 @@ export default function App() {
     })
   }, [])
 
-  const loadAllData = useCallback(async () => {
-    const [dash, subj, tsk, prog] = await Promise.all([
-      api.dashboard(),
-      api.subjects(),
-      api.tasks(),
-      api.progress(),
-    ])
-    setDashboard(dash)
-    setSubjectsData(subj)
-    setTasks(tsk.tasks || [])
-    setProgressData(prog)
-    // Functional updates keep this callback's identity stable. Reading
-    // selectedTopicId / topicForm.subject_id from the closure made it change
-    // whenever the user picked a topic, which re-fired the load effect below
-    // and refetched everything (twice on first load).
-    if (subj.topics?.length) {
-      setSelectedTopicId((current) => current || String(subj.topics[0].id))
+  const CACHE_PREFIX = 'sproutly_bootstrap_v1:'
+
+  const applyBootstrap = useCallback((boot) => {
+    if (!boot) return
+    const { dashboard: dash, subjects: subj, tasks: tsk, progress: prog } = boot
+    if (dash) setDashboard(dash)
+    if (subj) setSubjectsData(subj)
+    if (tsk) setTasks(tsk.tasks || [])
+    if (prog) setProgressData(prog)
+    if (subj?.topics?.length) {
+      setSelectedTopicId((current) =>
+        current && subj.topics.some((t) => String(t.id) === String(current))
+          ? current
+          : String(subj.topics[0].id),
+      )
+    } else if (subj) {
+      setSelectedTopicId('')
     }
-    if (subj.subjects?.length) {
+    if (subj?.subjects?.length) {
       setTopicForm((prev) =>
-        prev.subject_id ? prev : { ...prev, subject_id: String(subj.subjects[0].id) },
+        prev.subject_id && subj.subjects.some((s) => String(s.id) === String(prev.subject_id))
+          ? prev
+          : { ...prev, subject_id: String(subj.subjects[0].id) },
       )
     }
   }, [])
+
+  const loadAllData = useCallback(async () => {
+    const boot = await api.bootstrap()
+    applyBootstrap(boot)
+    try {
+      const uid = user?.id || 'me'
+      window.localStorage.setItem(CACHE_PREFIX + uid, JSON.stringify(boot))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [applyBootstrap, user?.id])
 
   useEffect(() => {
     let mounted = true
@@ -701,6 +919,12 @@ export default function App() {
         if (res.authenticated && res.user) {
           setUser(res.user)
           syncUserForms(res.user)
+          try {
+            const cached = window.localStorage.getItem('sproutly_bootstrap_v1:' + res.user.id)
+            if (cached) applyBootstrap(JSON.parse(cached))
+          } catch {
+            // Ignore malformed cache
+          }
         }
       })
       .catch(() => {})
@@ -787,7 +1011,10 @@ export default function App() {
 
   async function handleLogout() {
     try {
-      await api.logout()
+      try {
+      if (user?.id) window.localStorage.removeItem('sproutly_bootstrap_v1:' + user.id)
+    } catch {}
+    await api.logout()
       setUser(null)
       setDashboard(null)
       setSubjectsData({ subjects: [], topics: [] })
@@ -899,6 +1126,73 @@ export default function App() {
       setSelectedTopicId(String(created.id))
       await loadAllData()
       showFlash(`Added "${created.name}".`)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  
+  function startEditSubject(subject) {
+    setEditingSubjectId(subject.id)
+    setEditSubjectForm({ name: subject.name || '', exam_date: subject.exam_date || '' })
+  }
+
+  async function handleSaveSubject(e, subjectId) {
+    e.preventDefault()
+    try {
+      await api.updateSubject(subjectId, editSubjectForm)
+      setEditingSubjectId(null)
+      await loadAllData()
+      showFlash('Subject updated.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleDeleteSubject(subject) {
+    const count = subject.topics?.length || 0
+    const msg = count > 0
+      ? `Delete "${subject.name}" and its ${count} topic(s)? This cannot be undone.`
+      : `Delete "${subject.name}"?`
+    if (!window.confirm(msg)) return
+    try {
+      await api.deleteSubject(subject.id)
+      if (editingSubjectId === subject.id) setEditingSubjectId(null)
+      await loadAllData()
+      showFlash(`Deleted "${subject.name}".`)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  function startEditTopic(topic, fallbackSubjectId) {
+    setEditingTopicId(topic.id)
+    setEditTopicForm({
+      subject_id: String(topic.subject_id || fallbackSubjectId || ''),
+      name: topic.name || '',
+      keywords: topic.keywords || '',
+    })
+  }
+
+  async function handleSaveTopic(e, topicId) {
+    e.preventDefault()
+    try {
+      await api.updateTopic(topicId, editTopicForm)
+      setEditingTopicId(null)
+      await loadAllData()
+      showFlash('Topic updated.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleDeleteTopic(topic) {
+    if (!window.confirm(`Delete topic "${topic.name}"? This cannot be undone.`)) return
+    try {
+      await api.deleteTopic(topic.id)
+      if (editingTopicId === topic.id) setEditingTopicId(null)
+      await loadAllData()
+      showFlash(`Deleted "${topic.name}".`)
     } catch (err) {
       showFlash(err.message, 'error')
     }
@@ -1299,7 +1593,17 @@ export default function App() {
                     <div className="kpi-tile">
                       <dt>Tasks done</dt>
                       <dd>
-                        {dashboard?.tasks_done ?? 0} / {dashboard?.tasks_total ?? 0}
+                        {(() => {
+                                let nt = 0
+                                let nd = 0
+                                try {
+                                  const raw = JSON.parse(localStorage.getItem(`sproutly_nested_work_v1:${user?.id || 'guest'}`) || '[]')
+                                  if (Array.isArray(raw)) {
+                                    raw.forEach((s) => (s.chapters || []).forEach((c) => (c.tasks || []).forEach((t) => { nt += 1; if (t.done) nd += 1 })))
+                                  }
+                                } catch {}
+                                return `${(dashboard?.tasks_done ?? 0) + nd} / ${(dashboard?.tasks_total ?? 0) + nt}`
+                              })()}
                       </dd>
                     </div>
                     <div className="kpi-tile">
@@ -1334,10 +1638,11 @@ export default function App() {
 
                         <GardenScene
                           data={dashboard?.garden}
+                          userId={user?.id}
                           popId={popId}
                           stageTransition={stageTransition}
                           highlightNext={highlightNext}
-                          onPlant={(id) => openInspectTopic(id)}
+                          onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
                         />
 
                         {!dashboard?.garden?.next && (
@@ -1479,11 +1784,12 @@ export default function App() {
                 <div className="stack-md">
                   <GardenScene
                     data={dashboard?.garden}
+                          userId={user?.id}
                     popId={popId}
                     stageTransition={stageTransition}
                     highlightNext={false}
                     pure={true}
-                    onPlant={(id) => openInspectTopic(id)}
+                    onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
                   />
                   {inspectedTopic && (
                     <div className="panel stack-sm" role="region" aria-label="Plant inspect">
@@ -1758,31 +2064,127 @@ export default function App() {
                       {subjectsData.subjects?.length ? (
                         subjectsData.subjects.map((subject) => (
                           <section key={subject.id} className="panel stack-sm">
-                            <div className="spread-row panel-header" style={{ marginBottom: 0 }}>
-                              <h2 className="section-heading">{subject.name}</h2>
-                              {subject.exam_date && (
-                                <span className="status-badge info">Exam: {subject.exam_date}</span>
-                              )}
-                            </div>
+                            {editingSubjectId === subject.id ? (
+                              <form className="panel-header form-stack" style={{ marginBottom: 0 }} onSubmit={(e) => handleSaveSubjectEdit(e, subject.id)}>
+                                <div className="action-row" style={{ flexWrap: 'wrap' }}>
+                                  <input
+                                    type="text"
+                                    required
+                                    className="form-control"
+                                    style={{ flex: '1 1 160px' }}
+                                    value={editSubjectForm.name}
+                                    onChange={(e) => setEditSubjectForm((p) => ({ ...p, name: e.target.value }))}
+                                  />
+                                  <input
+                                    type="date"
+                                    className="form-control"
+                                    style={{ width: 'auto' }}
+                                    value={editSubjectForm.exam_date}
+                                    onChange={(e) => setEditSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
+                                  />
+                                  <button type="submit" className="btn-primary btn-sm">Save</button>
+                                  <button type="button" className="btn-ghost btn-sm" onClick={() => setEditingSubjectId(null)}>Cancel</button>
+                                </div>
+                              </form>
+                            ) : (
+                              <div className="spread-row panel-header" style={{ marginBottom: 0, flexWrap: 'wrap', gap: '0.5rem' }}>
+                                <div className="action-row" style={{ flexWrap: 'wrap' }}>
+                                  <h2 className="section-heading">{subject.name}</h2>
+                                  {subject.exam_date && (
+                                    <span className="status-badge info">Exam: {subject.exam_date}</span>
+                                  )}
+                                </div>
+                                <div className="action-row">
+                                  <button
+                                    type="button"
+                                    className="btn-ghost btn-sm"
+                                    onClick={() => {
+                                      setEditingSubjectId(subject.id)
+                                      setEditSubjectForm({ name: subject.name, exam_date: subject.exam_date || '' })
+                                    }}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-ghost btn-sm"
+                                    style={{ color: '#b42318' }}
+                                    onClick={() => handleDeleteSubject(subject)}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            )}
 
                             {subject.topics?.length ? (
                               <ul className="record-list">
                                 {subject.topics.map((topic) => (
-                                  <li key={topic.id} className="spread-row">
-                                    <div>
-                                      <p className="record-title">{topic.name}</p>
-                                      {topic.keywords && (
-                                        <p className="record-meta">{topic.keywords}</p>
-                                      )}
-                                    </div>
-                                    <div className="action-row">
-                                      <span className="status-badge tabular">
-                                        {Math.round(topic.freshness * 100)}%
-                                      </span>
-                                      <button type="button" className="btn-secondary btn-sm" onClick={() => openTeachForTopic(topic.id)}>
-                                        Teach
-                                      </button>
-                                    </div>
+                                  <li key={topic.id} className="spread-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    {editingTopicId === topic.id ? (
+                                      <form className="form-stack" style={{ width: '100%' }} onSubmit={(e) => handleSaveTopicEdit(e, topic.id)}>
+                                        <div className="action-row" style={{ flexWrap: 'wrap' }}>
+                                          <input
+                                            type="text"
+                                            required
+                                            className="form-control"
+                                            style={{ flex: '1 1 150px' }}
+                                            placeholder="Topic name"
+                                            value={editTopicForm.name}
+                                            onChange={(e) => setEditTopicForm((p) => ({ ...p, name: e.target.value }))}
+                                          />
+                                          <input
+                                            type="text"
+                                            className="form-control"
+                                            style={{ flex: '2 1 200px' }}
+                                            placeholder="Keywords (comma-separated)"
+                                            value={editTopicForm.keywords}
+                                            onChange={(e) => setEditTopicForm((p) => ({ ...p, keywords: e.target.value }))}
+                                          />
+                                          <button type="submit" className="btn-primary btn-sm">Save</button>
+                                          <button type="button" className="btn-ghost btn-sm" onClick={() => setEditingTopicId(null)}>Cancel</button>
+                                        </div>
+                                      </form>
+                                    ) : (
+                                      <>
+                                        <div>
+                                          <p className="record-title">{topic.name}</p>
+                                          {topic.keywords && (
+                                            <p className="record-meta">{topic.keywords}</p>
+                                          )}
+                                        </div>
+                                        <div className="action-row" style={{ flexWrap: 'wrap' }}>
+                                          <span className="status-badge tabular">
+                                            {Math.round(topic.freshness * 100)}%
+                                          </span>
+                                          <button type="button" className="btn-secondary btn-sm" onClick={() => openTeachForTopic(topic.id)}>
+                                            Teach
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="btn-ghost btn-sm"
+                                            onClick={() => {
+                                              setEditingTopicId(topic.id)
+                                              setEditTopicForm({
+                                                name: topic.name,
+                                                keywords: topic.keywords || '',
+                                                subject_id: topic.subject_id || subject.id,
+                                              })
+                                            }}
+                                          >
+                                            Edit
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="btn-ghost btn-sm"
+                                            style={{ color: '#b42318' }}
+                                            onClick={() => handleDeleteTopic(topic)}
+                                          >
+                                            Delete
+                                          </button>
+                                        </div>
+                                      </>
+                                    )}
                                   </li>
                                 ))}
                               </ul>
@@ -1883,89 +2285,16 @@ export default function App() {
                   <div className="page-header">
                     <div>
                       <h1 className="page-title">My work</h1>
-                      <p className="page-lead">Overdue tasks sprout as weeds in your garden.</p>
+                      <p className="page-lead">Organize subjects, chapters, and small tasks inside each chapter.</p>
                     </div>
                   </div>
-
-                  <div className="grid-12">
-                    <section className="span-7 panel stack-sm" aria-labelledby="tasks-list-heading">
-                      <h2 id="tasks-list-heading" className="section-heading panel-header" style={{ marginBottom: 0 }}>
-                        Tasks
-                      </h2>
-                      {tasks.length ? (
-                        <ul className="record-list">
-                          {tasks.map((task) => (
-                            <li key={task.id} className="spread-row">
-                              <label className="checkbox-row" style={{ flex: 1 }}>
-                                <input
-                                  type="checkbox"
-                                  checked={task.done}
-                                  onChange={() => handleToggleTask(task.id)}
-                                />
-                                <span>
-                                  <span className={`record-title ${task.done ? 'task-done' : ''}`} style={{ display: 'block' }}>
-                                    {task.title}
-                                  </span>
-                                  <span className="record-meta" style={{ display: 'block' }}>
-                                    {task.subject_name || 'General'}
-                                    {task.due_date ? ` · Due ${task.due_date}` : ''}
-                                  </span>
-                                </span>
-                              </label>
-                              {task.overdue ? (
-                                <span className="status-badge overdue">Overdue</span>
-                              ) : task.done ? (
-                                <span className="status-badge healthy">Done</span>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="record-meta">No tasks yet.</p>
-                      )}
-                    </section>
-
-                    <form className="span-5 panel form-stack" onSubmit={handleAddTask}>
-                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add task</h2>
-                      <div className="field">
-                        <label htmlFor="task-title">Title</label>
-                        <input
-                          id="task-title"
-                          type="text"
-                          required
-                          className="form-control"
-                          placeholder="e.g. Finish lab worksheet"
-                          value={taskForm.title}
-                          onChange={(e) => setTaskForm((p) => ({ ...p, title: e.target.value }))}
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="task-subject">Subject (optional)</label>
-                        <select
-                          id="task-subject"
-                          className="form-control"
-                          value={taskForm.subject_id}
-                          onChange={(e) => setTaskForm((p) => ({ ...p, subject_id: e.target.value }))}
-                        >
-                          <option value="">General</option>
-                          {subjectsData.subjects?.map((s) => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="field">
-                        <label htmlFor="task-due">Due date (optional)</label>
-                        <input
-                          id="task-due"
-                          type="date"
-                          className="form-control"
-                          value={taskForm.due_date}
-                          onChange={(e) => setTaskForm((p) => ({ ...p, due_date: e.target.value }))}
-                        />
-                      </div>
-                      <button type="submit" className="btn-primary">Save task</button>
-                    </form>
-                  </div>
+                  <NestedWorkTree
+                    user={user}
+                    seedSubjects={dashboard?.garden?.subjects || []}
+                    todayItems={dashboard?.today_items || []}
+                    onTeachTopic={(topicId) => openTeachForTopic(topicId)}
+                    onFocusTopic={(topicId) => { setFocusTopicId(String(topicId)); navigate('focus') }}
+                  />
                 </div>
               )}
 
@@ -2331,15 +2660,112 @@ export default function App() {
           </div>
         </div>
       )}
-      {showTutorial && user && view === 'today' && (
+      {showReviewPrompt && user && !showTutorial && (
+        <div className="review-prompt-card" role="dialog" aria-label="Share a review">
+          <div className="review-prompt-head">
+            <div>
+              <strong>Enjoying Sproutly?</strong>
+              <p>Leave a quick review for our welcome page.</p>
+            </div>
+            <button
+              type="button"
+              className="review-prompt-close"
+              onClick={snoozeReviewPrompt}
+              aria-label="Maybe later"
+            >
+              ×
+            </button>
+          </div>
+          <form onSubmit={submitInAppReview}>
+            <div className="review-prompt-stars">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`review-star-btn ${n <= reviewRating ? 'active' : ''}`}
+                  onClick={() => setReviewRating(n)}
+                  aria-label={`${n} stars`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            <textarea
+              className="review-prompt-input"
+              rows={3}
+              maxLength={600}
+              placeholder="What do you like most about your study garden?"
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+            />
+            {reviewError && <div className="review-prompt-error">{reviewError}</div>}
+            <div className="review-prompt-actions">
+              <button type="button" className="btn-ghost btn-sm" onClick={snoozeReviewPrompt}>
+                Maybe later
+              </button>
+              <button type="submit" className="btn-primary btn-sm" disabled={reviewSaving}>
+                {reviewSaving ? 'Posting…' : 'Post review'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {user && (
+        <button
+          type="button"
+          onClick={() => {
+            setTutorialStep(0)
+            setShowTutorial(true)
+          }}
+          aria-label="Open page guide"
+          title="Page guide"
+          style={{
+            position: 'fixed',
+            right: 20, bottom: 18,
+            zIndex: 75,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 12px',
+            borderRadius: 999,
+            border: '1px solid rgba(15,23,42,0.10)',
+            background: 'rgba(255,255,255,0.92)',
+            color: '#334155',
+            boxShadow: '0 6px 18px rgba(15,23,42,0.08)',
+            backdropFilter: 'blur(8px)',
+            fontSize: 12.5,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <span aria-hidden="true">?</span>
+          <span>Guide</span>
+        </button>
+      )}
+      {showTutorial && user && (
         <GuidedCursorTour
-          steps={TUTORIAL_STEPS}
-          stepIndex={tutorialStep}
+          steps={view === 'today' ? TUTORIAL_STEPS : (PAGE_TOURS[view] || TUTORIAL_STEPS)}
+          stepIndex={Math.min(
+            tutorialStep,
+            (view === 'today' ? TUTORIAL_STEPS : (PAGE_TOURS[view] || TUTORIAL_STEPS)).length - 1,
+          )}
           onBack={() => setTutorialStep((s) => Math.max(0, s - 1))}
-          onNext={() => setTutorialStep((s) => Math.min(TUTORIAL_STEPS.length - 1, s + 1))}
+          onNext={() => {
+            const list = view === 'today' ? TUTORIAL_STEPS : (PAGE_TOURS[view] || TUTORIAL_STEPS)
+            setTutorialStep((s) => Math.min(list.length - 1, s + 1))
+          }}
           onClose={dismissTutorial}
         />
       )}
+      <BleepAssistant
+        user={user}
+        view={view}
+        dashboard={dashboard}
+        tasks={tasks}
+        onNavigate={(target) => navigate(target)}
+        onTeachTopic={(topicId) => openTeachForTopic(topicId)}
+                    onFocusTopic={(topicId) => { setFocusTopicId(String(topicId)); navigate('focus') }}
+      />
     </div>
   )
 }

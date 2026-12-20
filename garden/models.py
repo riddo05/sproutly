@@ -14,6 +14,7 @@ class Subject(models.Model):
     )
     name = models.CharField(max_length=120)
     exam_date = models.DateField(null=True, blank=True)
+    target_grade = models.FloatField(default=85.0)
 
     class Meta:
         ordering = ['name']
@@ -158,3 +159,25 @@ class StudyEvent(models.Model):
     def __str__(self):
         target = self.topic.name if self.topic else (self.task.title if self.task else 'General')
         return f"{target} · {self.kind}"
+
+
+class Review(models.Model):
+    """A real student review displayed on the Sproutly landing page."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='sproutly_review',
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    comment = models.TextField(max_length=600)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} ({self.rating}/5)"

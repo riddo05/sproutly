@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "builds": [
+    {
+      "src": "sproutly/wsgi.py",
+      "use": "@vercel/python",
+      "config": { "maxLambdaSize": "15mb", "runtime": "python3.12" }
+    },
+    {
+      "src": "frontend/package.json",
+      "use": "@vercel/static-build",
+      "config": { "distDir": "dist" }
+    }
+  ],
+  "routes": [
+    {
+      "src": "^/$",
+      "status": 302,
+      "headers": { "Location": "/welcome/" }
+    },
+    {
+      "src": "^/(api|accounts|admin|user|garden|welcome|privacy|terms|cookies|static)(/.*)?$",
+      "dest": "sproutly/wsgi.py"
+    },
+    {
+      "src": "^/(assets|tiles)/(.*)$",
+      "dest": "/frontend/$1/$2"
+    },
+    {
+      "src": "^/([^/]+\\.(?:png|svg|ico|js|css|json|txt|webp|jpg|jpeg))$",
+      "dest": "/frontend/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/frontend/index.html"
+    }
+  ]
+}

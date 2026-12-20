@@ -192,10 +192,11 @@ class GardenPagesTests(TestCase):
         # Teach page calls ask_bleep, saves TeachAttempt, updates topic, and sets pop_id
         topic.keywords = 'chloroplast, sunlight, glucose'
         topic.save()
-        teach_res = self.client.post(reverse('garden:teach', kwargs={'topic_id': topic.pk}), {
-            'topic_id': topic.pk,
-            'student_text': 'Plants use chloroplast in leaves to make energy from light.',
-        })
+        with patch.dict(os.environ, {'BLEEP_API_URL': '', 'ANTHROPIC_API_KEY': ''}):
+            teach_res = self.client.post(reverse('garden:teach', kwargs={'topic_id': topic.pk}), {
+                'topic_id': topic.pk,
+                'student_text': 'Plants use chloroplast in leaves to make energy from light.',
+            })
         self.assertEqual(teach_res.status_code, 200)
         self.assertContains(teach_res, 'Rules mode')
         self.assertContains(teach_res, 'AI can make mistakes - check important facts with your textbook or teacher.')
@@ -217,7 +218,7 @@ class GardenPagesTests(TestCase):
             keywords='chloroplast, sunlight, glucose',
         )
 
-        with patch.dict(os.environ, {'ANTHROPIC_API_KEY': ''}):
+        with patch.dict(os.environ, {'BLEEP_API_URL': '', 'ANTHROPIC_API_KEY': ''}):
             res = ask_bleep(topic, 'Plants absorb sunlight inside the chloroplast.')
         self.assertEqual(res['mode'], 'rules')
         self.assertGreater(res['score'], 0)
@@ -226,7 +227,7 @@ class GardenPagesTests(TestCase):
         self.assertIn('Plants absorb sunlight', res['reply'])
 
         # Falls back to rules mode if Live AI raises an error
-        with patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'fake-key'}), \
+        with patch.dict(os.environ, {'BLEEP_API_URL': '', 'ANTHROPIC_API_KEY': 'fake-key'}), \
              patch('garden.ai.urllib.request.urlopen', side_effect=OSError('network error')):
             fallback_res = ask_bleep(topic, 'Only sunlight is mentioned here.')
         self.assertEqual(fallback_res['mode'], 'rules')
@@ -343,16 +344,16 @@ class GardenPagesTests(TestCase):
         self.assertIsNone(last_check_score(topic))
         self.assertEqual(topic_readiness(topic), 0.0)
 
-        # Recording a check event grows strength and sets last_check_score & topic_readiness
+        # Recording a check event grows strength (from 3.2 -> 6.4) and sets last_check_score & topic_readiness
         event = record_event(self.user, 'check', topic=topic, score=60)
         self.assertEqual(event.kind, 'check')
         topic.refresh_from_db()
-        self.assertAlmostEqual(topic.strength, 4.0, places=2)
+        self.assertAlmostEqual(topic.strength, 6.4, places=2)
         self.assertEqual(last_check_score(topic), 60)
         self.assertAlmostEqual(topic_readiness(topic), 0.60, places=2)
 
-        # Shifting all events for this topic back by 4 days drops freshness to ~e^-1 (~0.368)
-        StudyEvent.objects.filter(topic=topic).update(created_at=timezone.now() - timedelta(days=4))
+        # Shifting all events for this topic back by 6.4 days drops freshness to ~e^-1 (~0.368)
+        StudyEvent.objects.filter(topic=topic).update(created_at=timezone.now() - timedelta(days=6.4))
         self.assertAlmostEqual(freshness(topic), 0.368, places=2)
         self.assertAlmostEqual(topic_readiness(topic), 0.60 * 0.368, places=2)
 
@@ -480,3 +481,52 @@ class GardenPagesTests(TestCase):
         self.assertIn('bearing fruit', topic_payload['evidence'])
         self.assertEqual(len(data['days_tended']), 7)
         self.assertTrue(any(j['kind'] == 'first_fruit' for j in data['journal']))
+
+    def test_api_ranking_daily_weekly_all_time(self):
+        self.assertEqual(self.client.get('/api/ranking/').status_code, 401)
+
+        User = get_user_model()
+        peer = User.objects.create_user(
+            username='peer_alex',
+            email='alex@example.com',
+            password='StudyPass123!',
+            is_active=True,
+        )
+        subj_me = Subject.objects.create(user=self.user, name='Biology')
+        topic_me = Topic.objects.create(subject=subj_me, name='Cells')
+        subj_peer = Subject.objects.create(user=peer, name='Maths')
+        topic_peer = Topic.objects.create(subject=subj_peer, name='Algebra')
+        topic_peer2 = Topic.objects.create(subject=subj_peer, name='Geometry')
+
+        # Today: gardener logs 20m, peer logs 10m
+        record_event(self.user, 'focus', topic=topic_me, minutes=20)
+        record_event(peer, 'focus', topic=topic_peer, minutes=10)
+
+        # 4 days ago (this week, not today): peer logs 25m on another topic
+        ev_week = record_event(peer, 'focus', topic=topic_peer2, minutes=25)
+        StudyEvent.objects.filter(pk=ev_week.pk).update(created_at=timezone.now() - timedelta(days=4))
+
+        # 20 days ago (all time, not this week): gardener logs 25m
+        topic_me2 = Topic.objects.create(subject=subj_me, name='Genetics')
+        ev_old = record_event(self.user, 'focus', topic=topic_me2, minutes=25)
+        StudyEvent.objects.filter(pk=ev_old.pk).update(created_at=timezone.now() - timedelta(days=20))
+
+        self.client.login(username='gardener', password='StudyPass123!')
+
+        # Daily: gardener (20m) > peer (10m)
+        daily = self.client.get('/api/ranking/?period=daily').json()
+        self.assertEqual(daily['entries'][0]['username'], 'gardener')
+        self.assertEqual(daily['entries'][0]['minutes'], 20)
+        self.assertEqual(daily['current_user_rank'], 1)
+
+        # Weekly: peer (35m) > gardener (20m)
+        weekly = self.client.get('/api/ranking/?period=weekly').json()
+        self.assertEqual(weekly['entries'][0]['username'], 'peer_alex')
+        self.assertEqual(weekly['entries'][0]['minutes'], 35)
+        self.assertEqual(weekly['current_user_rank'], 2)
+
+        # All time: gardener (45m) > peer (35m)
+        all_time = self.client.get('/api/ranking/?period=all_time').json()
+        self.assertEqual(all_time['entries'][0]['username'], 'gardener')
+        self.assertEqual(all_time['entries'][0]['minutes'], 45)
+        self.assertEqual(all_time['current_user_rank'], 1)

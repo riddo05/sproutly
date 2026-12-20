@@ -1,0 +1,616 @@
+{
+ "tile": [
+  32,
+  16
+ ],
+ "frames": 12,
+ "stages": [
+  "seed",
+  "sprout",
+  "seedling",
+  "young",
+  "budding",
+  "mature"
+ ],
+ "plants": {
+  "pine": {
+   "type": "tree",
+   "file": "plants/pine.png",
+   "cell": [
+    50,
+    59
+   ],
+   "anchor": [
+    25,
+    58
+   ],
+   "fps": 7
+  },
+  "oak": {
+   "type": "tree",
+   "file": "plants/oak.png",
+   "cell": [
+    65,
+    58
+   ],
+   "anchor": [
+    32,
+    57
+   ],
+   "fps": 7
+  },
+  "cypress": {
+   "type": "tree",
+   "file": "plants/cypress.png",
+   "cell": [
+    40,
+    55
+   ],
+   "anchor": [
+    20,
+    54
+   ],
+   "fps": 8
+  },
+  "willow": {
+   "type": "tree",
+   "file": "plants/willow.png",
+   "cell": [
+    55,
+    54
+   ],
+   "anchor": [
+    28,
+    53
+   ],
+   "fps": 7
+  },
+  "bush_white": {
+   "type": "bush",
+   "file": "plants/bush_white.png",
+   "cell": [
+    37,
+    22
+   ],
+   "anchor": [
+    18,
+    21
+   ],
+   "fps": 8
+  },
+  "bush_pink": {
+   "type": "bush",
+   "file": "plants/bush_pink.png",
+   "cell": [
+    34,
+    21
+   ],
+   "anchor": [
+    17,
+    20
+   ],
+   "fps": 9
+  },
+  "bush_berry": {
+   "type": "bush",
+   "file": "plants/bush_berry.png",
+   "cell": [
+    35,
+    21
+   ],
+   "anchor": [
+    17,
+    20
+   ],
+   "fps": 8
+  },
+  "daisy": {
+   "type": "flower",
+   "file": "plants/daisy.png",
+   "cell": [
+    28,
+    13
+   ],
+   "anchor": [
+    14,
+    12
+   ],
+   "fps": 10
+  },
+  "poppy": {
+   "type": "flower",
+   "file": "plants/poppy.png",
+   "cell": [
+    30,
+    19
+   ],
+   "anchor": [
+    15,
+    18
+   ],
+   "fps": 9
+  },
+  "buttercup": {
+   "type": "flower",
+   "file": "plants/buttercup.png",
+   "cell": [
+    30,
+    17
+   ],
+   "anchor": [
+    15,
+    16
+   ],
+   "fps": 11
+  },
+  "lavender": {
+   "type": "flower",
+   "file": "plants/lavender.png",
+   "cell": [
+    34,
+    19
+   ],
+   "anchor": [
+    17,
+    18
+   ],
+   "fps": 10
+  },
+  "hydrangea": {
+   "type": "flower",
+   "file": "plants/hydrangea.png",
+   "cell": [
+    33,
+    20
+   ],
+   "anchor": [
+    16,
+    19
+   ],
+   "fps": 8
+  },
+  "tulip": {
+   "type": "flower",
+   "file": "plants/tulip.png",
+   "cell": [
+    31,
+    18
+   ],
+   "anchor": [
+    15,
+    17
+   ],
+   "fps": 10
+  },
+  "marigold": {
+   "type": "flower",
+   "file": "plants/marigold.png",
+   "cell": [
+    25,
+    14
+   ],
+   "anchor": [
+    12,
+    13
+   ],
+   "fps": 11
+  }
+ },
+ "fences": {
+  "fence_ne": {
+   "file": "fences/fence_ne.png",
+   "size": [
+    22,
+    22
+   ],
+   "anchor": [
+    11,
+    21
+   ]
+  },
+  "fence_se": {
+   "file": "fences/fence_se.png",
+   "size": [
+    17,
+    19
+   ],
+   "anchor": [
+    8,
+    18
+   ]
+  },
+  "fence_long": {
+   "file": "fences/fence_long.png",
+   "size": [
+    29,
+    26
+   ],
+   "anchor": [
+    14,
+    25
+   ]
+  }
+ },
+ "scene": [
+  {
+   "n": "oak",
+   "x": 107,
+   "y": 60
+  },
+  {
+   "n": "fence_se",
+   "x": 134,
+   "y": 64,
+   "fence": 1
+  },
+  {
+   "n": "bush_white",
+   "x": 85,
+   "y": 68
+  },
+  {
+   "n": "daisy",
+   "x": 72,
+   "y": 74
+  },
+  {
+   "n": "buttercup",
+   "x": 131,
+   "y": 74
+  },
+  {
+   "n": "cypress",
+   "x": 156,
+   "y": 75
+  },
+  {
+   "n": "poppy",
+   "x": 97,
+   "y": 82
+  },
+  {
+   "n": "pine",
+   "x": 53,
+   "y": 85
+  },
+  {
+   "n": "willow",
+   "x": 192,
+   "y": 89
+  },
+  {
+   "n": "lavender",
+   "x": 117,
+   "y": 93
+  },
+  {
+   "n": "fence_ne",
+   "x": 22,
+   "y": 95,
+   "fence": 1
+  },
+  {
+   "n": "bush_pink",
+   "x": 75,
+   "y": 97
+  },
+  {
+   "n": "fence_se",
+   "x": 212,
+   "y": 97,
+   "fence": 1
+  },
+  {
+   "n": "hydrangea",
+   "x": 162,
+   "y": 98
+  },
+  {
+   "n": "marigold",
+   "x": 204,
+   "y": 103
+  },
+  {
+   "n": "buttercup",
+   "x": 139,
+   "y": 104
+  },
+  {
+   "n": "bush_white",
+   "x": 44,
+   "y": 111
+  },
+  {
+   "n": "lavender",
+   "x": 184,
+   "y": 111
+  },
+  {
+   "n": "daisy",
+   "x": 75,
+   "y": 114
+  },
+  {
+   "n": "bush_berry",
+   "x": 121,
+   "y": 120
+  },
+  {
+   "n": "tulip",
+   "x": 166,
+   "y": 122
+  },
+  {
+   "n": "fence_ne",
+   "x": 146,
+   "y": 134,
+   "fence": 1
+  },
+  {
+   "n": "daisy",
+   "x": 122,
+   "y": 136
+  },
+  {
+   "n": "fence_long",
+   "x": 94,
+   "y": 136,
+   "fence": 1
+  }
+ ],
+ "ground": {
+  "file": "ground.png",
+  "cell": [
+   32,
+   16
+  ],
+  "variants": 3
+ },
+ "tiles": [
+  {
+   "x": 117,
+   "y": 48,
+   "v": 0
+  },
+  {
+   "x": 101,
+   "y": 56,
+   "v": 0
+  },
+  {
+   "x": 133,
+   "y": 56,
+   "v": 2
+  },
+  {
+   "x": 85,
+   "y": 64,
+   "v": 0
+  },
+  {
+   "x": 117,
+   "y": 64,
+   "v": 0
+  },
+  {
+   "x": 149,
+   "y": 64,
+   "v": 1
+  },
+  {
+   "x": 69,
+   "y": 72,
+   "v": 0
+  },
+  {
+   "x": 101,
+   "y": 72,
+   "v": 1
+  },
+  {
+   "x": 133,
+   "y": 72,
+   "v": 0
+  },
+  {
+   "x": 165,
+   "y": 72,
+   "v": 0
+  },
+  {
+   "x": 53,
+   "y": 80,
+   "v": 0
+  },
+  {
+   "x": 85,
+   "y": 80,
+   "v": 2
+  },
+  {
+   "x": 117,
+   "y": 80,
+   "v": 2
+  },
+  {
+   "x": 149,
+   "y": 80,
+   "v": 0
+  },
+  {
+   "x": 181,
+   "y": 80,
+   "v": 2
+  },
+  {
+   "x": 37,
+   "y": 88,
+   "v": 0
+  },
+  {
+   "x": 69,
+   "y": 88,
+   "v": 0
+  },
+  {
+   "x": 101,
+   "y": 88,
+   "v": 1
+  },
+  {
+   "x": 133,
+   "y": 88,
+   "v": 0
+  },
+  {
+   "x": 165,
+   "y": 88,
+   "v": 0
+  },
+  {
+   "x": 197,
+   "y": 88,
+   "v": 1
+  },
+  {
+   "x": 21,
+   "y": 96,
+   "v": 0
+  },
+  {
+   "x": 53,
+   "y": 96,
+   "v": 1
+  },
+  {
+   "x": 85,
+   "y": 96,
+   "v": 0
+  },
+  {
+   "x": 117,
+   "y": 96,
+   "v": 0
+  },
+  {
+   "x": 149,
+   "y": 96,
+   "v": 1
+  },
+  {
+   "x": 181,
+   "y": 96,
+   "v": 0
+  },
+  {
+   "x": 213,
+   "y": 96,
+   "v": 0
+  },
+  {
+   "x": 37,
+   "y": 104,
+   "v": 2
+  },
+  {
+   "x": 69,
+   "y": 104,
+   "v": 2
+  },
+  {
+   "x": 101,
+   "y": 104,
+   "v": 0
+  },
+  {
+   "x": 133,
+   "y": 104,
+   "v": 2
+  },
+  {
+   "x": 165,
+   "y": 104,
+   "v": 2
+  },
+  {
+   "x": 197,
+   "y": 104,
+   "v": 0
+  },
+  {
+   "x": 53,
+   "y": 112,
+   "v": 1
+  },
+  {
+   "x": 85,
+   "y": 112,
+   "v": 0
+  },
+  {
+   "x": 117,
+   "y": 112,
+   "v": 0
+  },
+  {
+   "x": 149,
+   "y": 112,
+   "v": 1
+  },
+  {
+   "x": 181,
+   "y": 112,
+   "v": 0
+  },
+  {
+   "x": 69,
+   "y": 120,
+   "v": 0
+  },
+  {
+   "x": 101,
+   "y": 120,
+   "v": 1
+  },
+  {
+   "x": 133,
+   "y": 120,
+   "v": 0
+  },
+  {
+   "x": 165,
+   "y": 120,
+   "v": 0
+  },
+  {
+   "x": 85,
+   "y": 128,
+   "v": 2
+  },
+  {
+   "x": 117,
+   "y": 128,
+   "v": 2
+  },
+  {
+   "x": 149,
+   "y": 128,
+   "v": 0
+  },
+  {
+   "x": 101,
+   "y": 136,
+   "v": 1
+  },
+  {
+   "x": 133,
+   "y": 136,
+   "v": 0
+  },
+  {
+   "x": 117,
+   "y": 144,
+   "v": 0
+  }
+ ]
+}

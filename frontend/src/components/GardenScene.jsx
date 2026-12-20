@@ -1,971 +1,809 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ECOSYSTEM_EVENT, getNestedWorkStats, readNestedWork } from '../ecosystem'
 
-const HUE = [350, 38, 265, 15, 205]
-const LEAF = 'M0,0 C6,-7 17,-7 25,0 C17,6 6,6 0,0Z'
+const STAGE_NAMES = ['Seed', 'Sprout', 'Seedling', 'Young', 'Budding', 'Mature']
+const BASE = '/tiles/iso_garden'
 
-const TILE_W = 128
-const TILE_H = 64
-const CLIFF_H = 88
-
-// Spiced-up rich meadow tilemap with balanced light/mid/dark grass, flowers, pebbles & tufts
-const GROUND_GRID = [
-  ['dark_flowers', 'grass_tufts', 'grass_clover', 'mid_on_light_1111', 'grass_flowers', 'dark_tufts'],
-  ['grass_clover', 'mid_on_light_1111', 'light_flowers', 'grass_patch', 'mid_on_light_1111', 'grass_clover'],
-  ['grass_flowers', 'light_clover', 'grass_tufts', 'mid_on_light_1111', 'light_flowers', 'grass_pebbles'],
-  ['mid_on_light_1111', 'grass_patch', 'light_flowers', 'grass_flowers', 'grass_clover', 'mid_on_light_1111'],
-  ['grass_pebbles', 'grass_flowers', 'mid_on_light_1111', 'grass_tufts', 'light_clover', 'dark_tufts'],
-  ['dark_tufts', 'grass_clover', 'grass_pebbles', 'mid_on_light_1111', 'grass_flowers', 'grass_clover'],
+const TOPIC_SPECIES = [
+  'oak',
+  'pine',
+  'willow',
+  'cypress',
+  'bush_pink',
+  'bush_white',
+  'bush_berry',
+  'lavender',
+  'poppy',
+  'hydrangea',
+  'tulip',
+  'buttercup',
+  'daisy',
+  'marigold',
 ]
 
-// Distinct tree sprites assigned 1-to-1 to thriving topics (one tree or plant per topic!)
-const TOPIC_TREES = [
-  '/tiles/trees/01_oak.png',
-  '/tiles/trees/07_blossom.png',
-  '/tiles/trees/02_pine.png',
-  '/tiles/trees/06_birch.png',
-  '/tiles/trees/04_willow.png',
-  '/tiles/trees/09_bonsai.png',
+const TOPIC_SLOTS = [
+  { x: 117, y: 66 },
+  { x: 86, y: 74 },
+  { x: 149, y: 74 },
+  { x: 64, y: 86 },
+  { x: 108, y: 84 },
+  { x: 168, y: 86 },
+  { x: 82, y: 98 },
+  { x: 128, y: 96 },
+  { x: 158, y: 104 },
+  { x: 52, y: 100 },
+  { x: 186, y: 98 },
+  { x: 100, y: 112 },
+  { x: 140, y: 114 },
+  { x: 76, y: 116 },
+  { x: 120, y: 126 },
+  { x: 117, y: 136 },
 ]
 
-const TOPIC_BUSHES = [
-  '/tiles/bushes/03_flowering.png',
-  '/tiles/bushes/01_round.png',
-  '/tiles/bushes/02_wide.png',
+const PERIMETER_PROPS = [
+  { n: 'fence_se', x: 149, y: 66, fence: true },
+  { n: 'fence_ne', x: 53, y: 104, fence: true },
+  { n: 'fence_se', x: 211, y: 104, fence: true },
+  { n: 'fence_long', x: 102, y: 136, fence: true },
+  { n: 'fence_ne', x: 158, y: 134, fence: true },
 ]
 
-// Measured solid opaque pixel baseline inside each 480x600 sprite PNG
-function getSpriteAnchorRatio(href) {
-  if (href.includes('/trees/')) return 568 / 600
-  if (href.includes('/bushes/')) return 572 / 600
-  if (href.includes('rock_')) return 562 / 600
-  if (href.includes('tall_grass')) return 558 / 600
-  return 566 / 600
+const FLOWER_SPECIES = ['tulip', 'poppy', 'lavender', 'hydrangea', 'buttercup', 'daisy', 'marigold']
+
+function resolveStageIndex(topic) {
+  const s = (topic?.stage || 'seed').toLowerCase()
+  const f = typeof topic?.freshness === 'number' ? topic.freshness : 0.5
+  if (s === 'seed') return 0
+  if (s === 'sprout') return f > 0.55 ? 2 : 1
+  if (s === 'leafy') return f > 0.65 ? 3 : 2
+  if (s === 'bloom') return 4
+  if (s === 'fruit') return 5
+  return Math.max(0, Math.min(5, Math.round(f * 5)))
 }
 
-// Well-spaced isometric grid slots so each topic's single tree/plant breathes clearly
-const PLANT_SLOTS = [
-  { col: 1.5, row: 1.5 },
-  { col: 3.4, row: 1.4 },
-  { col: 4.5, row: 2.8 },
-  { col: 1.4, row: 3.4 },
-  { col: 2.85, row: 2.85 },
-  { col: 3.65, row: 4.2 },
-  { col: 2.15, row: 4.55 },
-  { col: 0.9, row: 2.3 },
-  { col: 4.75, row: 1.7 },
-  { col: 4.65, row: 4.25 },
-  { col: 1.15, row: 4.65 },
-  { col: 2.85, row: 1.0 },
-]
+function buildShadowCanvas(img) {
+  const c = document.createElement('canvas')
+  c.width = img.naturalWidth || img.width
+  c.height = img.naturalHeight || img.height
+  const cx = c.getContext('2d')
+  cx.imageSmoothingEnabled = false
+  cx.drawImage(img, 0, 0)
+  cx.globalCompositeOperation = 'source-in'
+  cx.fillStyle = '#0d2614'
+  cx.fillRect(0, 0, c.width, c.height)
+  cx.globalCompositeOperation = 'source-over'
+  return c
+}
 
-// Subtle non-tree ground accents only (rocks, tiny daisies, grass tufts)
-const GROUND_ACCENTS = [
-  { href: '/tiles/props/rock_medium.png', col: 0.55, row: 1.35, height: 54, kind: 'rock' },
-  { href: '/tiles/props/rock_small.png', col: 5.15, row: 0.85, height: 42, kind: 'rock' },
-  { href: '/tiles/props/flower_patch.png', col: 2.35, row: 0.75, height: 50, kind: 'small' },
-  { href: '/tiles/props/daisy_tall.png', col: 5.15, row: 2.15, height: 56, kind: 'small' },
-  { href: '/tiles/props/daisy_short.png', col: 0.75, row: 3.95, height: 50, kind: 'small' },
-  { href: '/tiles/props/tall_grass.png', col: 4.1, row: 5.2, height: 54, kind: 'small' },
-  { href: '/tiles/props/flower_patch.png', col: 1.9, row: 5.25, height: 48, kind: 'small' },
-]
+function drawFloatingCliff(ctx, cxTop, cyTop, halfW, halfH, depth) {
+  const leftX = cxTop - halfW
+  const leftY = cyTop + halfH
+  const botX = cxTop
+  const botY = cyTop + halfH * 2
+  const rightX = cxTop + halfW
+  const rightY = cyTop + halfH
 
-function tileUrl(name) {
-  if (
-    name.startsWith('mid_') ||
-    name.startsWith('dark_on_') ||
-    name.startsWith('light_on_') ||
-    name.startsWith('side_')
-  ) {
-    return `/tiles/ground/${name}.png`
+  ctx.save()
+  const drop = ctx.createRadialGradient(botX, botY + depth + 16, 12, botX, botY + depth + 16, halfW * 0.92)
+  drop.addColorStop(0, 'rgba(15, 38, 22, 0.24)')
+  drop.addColorStop(0.55, 'rgba(15, 38, 22, 0.08)')
+  drop.addColorStop(1, 'rgba(15, 38, 22, 0)')
+  ctx.fillStyle = drop
+  ctx.beginPath()
+  ctx.ellipse(botX, botY + depth + 16, halfW * 0.92, halfH * 0.48, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  const leftGrad = ctx.createLinearGradient(leftX, leftY, botX, botY + depth)
+  leftGrad.addColorStop(0, '#6a523b')
+  leftGrad.addColorStop(0.45, '#553f2c')
+  leftGrad.addColorStop(1, '#3d2c1e')
+  ctx.fillStyle = leftGrad
+  ctx.beginPath()
+  ctx.moveTo(leftX, leftY)
+  ctx.lineTo(botX, botY)
+  ctx.lineTo(botX, botY + depth)
+  ctx.lineTo(leftX, leftY + depth)
+  ctx.closePath()
+  ctx.fill()
+
+  const rightGrad = ctx.createLinearGradient(botX, botY, rightX, rightY + depth)
+  rightGrad.addColorStop(0, '#85674b')
+  rightGrad.addColorStop(0.5, '#6b5139')
+  rightGrad.addColorStop(1, '#4c3827')
+  ctx.fillStyle = rightGrad
+  ctx.beginPath()
+  ctx.moveTo(botX, botY)
+  ctx.lineTo(rightX, rightY)
+  ctx.lineTo(rightX, rightY + depth)
+  ctx.lineTo(botX, botY + depth)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.fillStyle = '#4e7c33'
+  ctx.beginPath()
+  ctx.moveTo(leftX, leftY)
+  ctx.lineTo(botX, botY)
+  ctx.lineTo(botX, botY + 5)
+  ctx.lineTo(leftX, leftY + 5)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.fillStyle = '#62943f'
+  ctx.beginPath()
+  ctx.moveTo(botX, botY)
+  ctx.lineTo(rightX, rightY)
+  ctx.lineTo(rightX, rightY + 5)
+  ctx.lineTo(botX, botY + 5)
+  ctx.closePath()
+  ctx.fill()
+}
+
+function drawWeed(ctx, x, y, t, scale) {
+  const sway = Math.sin(t * 2.1 + x * 0.1) * 1.4
+  ctx.save()
+  ctx.fillStyle = 'rgba(18, 30, 14, 0.25)'
+  ctx.beginPath()
+  ctx.ellipse(x, y + 1, 7 * scale * 0.45, 3 * scale * 0.45, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = '#3f5228'
+  ctx.lineWidth = Math.max(1.2, 0.7 * scale)
+  ctx.lineCap = 'round'
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath()
+    ctx.moveTo(x + i * 1.5, y)
+    ctx.quadraticCurveTo(x + i * 3 + sway, y - 5 * (scale * 0.5), x + i * 4.5 + sway * 1.4, y - 9 * (scale * 0.45))
+    ctx.stroke()
   }
-  return `/tiles/variants/${name}.png`
+  ctx.restore()
 }
 
-function isoToScreen(col, row, originX, originY) {
-  return {
-    x: originX + (col - row) * (TILE_W / 2),
-    y: originY + (col + row) * (TILE_H / 2),
-  }
-}
-
-/* Smooth proportional progress helper (0 -> 1) with cubic smoothstep */
-function rangeProgress(p, start, end) {
-  if (p <= start) return 0
-  if (p >= end) return 1
-  const t = (p - start) / (end - start)
-  return t * t * (3 - 2 * t)
-}
-
-/* Scroll-linked continuous progress hook tightly synced via rAF */
-function useScrollDisassembly(trackRef, pure) {
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReduced) {
-      setProgress(0)
-      return undefined
-    }
-
-    let rafId = null
-
-    const compute = () => {
-      rafId = null
-      const el = trackRef.current
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      const vh = window.innerHeight || 1
-
-      let raw = 0
-      if (pure) {
-        const scrollable = Math.max(1, el.offsetHeight - vh)
-        raw = -rect.top / scrollable
-      } else {
-        // Inline Today meadow: crisp exploded-view reveal as user scrolls past it
-        const startOffset = vh * 0.24
-        const distance = Math.max(300, rect.height * 0.85)
-        raw = (startOffset - rect.top) / distance
-      }
-      setProgress(Math.max(0, Math.min(1, raw)))
-    }
-
-    const onScroll = () => {
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(compute)
-      }
-    }
-
-    compute()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll, { passive: true })
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [trackRef, pure])
-
-  return progress
-}
-
-function IsoSprite({ href, x, y, height, opacity = 1, className = '', style }) {
-  const width = height * (480 / 600)
-  const anchorRatio = getSpriteAnchorRatio(href)
-  const drawX = x - width / 2
-  const drawY = y - height * anchorRatio
-  return (
-    <image
-      href={href}
-      x={drawX}
-      y={drawY}
-      width={width}
-      height={height}
-      opacity={opacity}
-      className={className}
-      style={style}
-    />
-  )
-}
-
-function RootTuft({ x, y, scale = 1, opacity = 1 }) {
-  return (
-    <g transform={`translate(${x}, ${y}) scale(${scale})`} pointerEvents="none" opacity={opacity}>
-      <path d="M-9,1 Q-12,-4 -8,-7 Q-7,-2 -4,1" fill="#4f9937" stroke="#2c6122" strokeWidth="1.05" strokeLinejoin="round" />
-      <path d="M8,1 Q12,-4 9,-7 Q7,-2 4,1" fill="#63ad3d" stroke="#2c6122" strokeWidth="1.05" strokeLinejoin="round" />
-      <path d="M-2,2 Q0,-3 2,2" fill="#75b33e" stroke="#2c6122" strokeWidth="0.9" strokeLinejoin="round" />
-    </g>
-  )
-}
-
-function GroundShadow({ x, y, kind, height, liftProgress = 0 }) {
-  const scale = kind === 'tree' ? height / 145 : kind === 'bush' ? height / 74 : height / 58
-  const spreadFactor = 1 + liftProgress * 0.48
-  const fadeFactor = Math.max(0.1, 1 - liftProgress * 0.8)
-  const offsetShift = liftProgress * 10
-
-  if (kind === 'tree') {
-    return (
-      <g pointerEvents="none" opacity={fadeFactor}>
-        <ellipse
-          cx={x + 22 * scale + offsetShift}
-          cy={y + 8 * scale + offsetShift * 0.3}
-          rx={28 * scale * spreadFactor}
-          ry={10.5 * scale * spreadFactor}
-          transform={`rotate(22 ${x + 22 * scale + offsetShift} ${y + 8 * scale + offsetShift * 0.3})`}
-          fill="url(#shadowCastSoft)"
-          filter="url(#castBlur)"
-          opacity="0.6"
-        />
-        <ellipse
-          cx={x}
-          cy={y - 1.5}
-          rx={12.5 * scale}
-          ry={4.6 * scale}
-          fill="#052112"
-          filter="url(#aoBlur)"
-          opacity={0.42 * (1 - liftProgress * 0.65)}
-        />
-      </g>
-    )
-  }
-
-  if (kind === 'bush') {
-    return (
-      <g pointerEvents="none" opacity={fadeFactor}>
-        <ellipse
-          cx={x + 10 * scale + offsetShift * 0.5}
-          cy={y + 3.5 * scale}
-          rx={20 * scale * spreadFactor}
-          ry={8 * scale * spreadFactor}
-          transform={`rotate(19 ${x + 10 * scale + offsetShift * 0.5} ${y + 3.5 * scale})`}
-          fill="url(#shadowCastSoft)"
-          filter="url(#castBlur)"
-          opacity="0.5"
-        />
-        <ellipse cx={x} cy={y - 1} rx={13 * scale} ry={5 * scale} fill="#042112" filter="url(#aoBlur)" opacity={0.38} />
-      </g>
-    )
-  }
-
-  if (kind === 'rock') {
-    return (
-      <g pointerEvents="none" opacity={fadeFactor}>
-        <ellipse
-          cx={x + 7 * scale}
-          cy={y + 2.5 * scale}
-          rx={14 * scale * spreadFactor}
-          ry={6 * scale * spreadFactor}
-          transform={`rotate(18 ${x + 7 * scale} ${y + 2.5 * scale})`}
-          fill="#062b16"
-          filter="url(#contactBlur)"
-          opacity="0.32"
-        />
-        <ellipse cx={x} cy={y - 1} rx={10 * scale} ry={3.8 * scale} fill="#03190d" filter="url(#aoBlur)" opacity={0.45} />
-      </g>
-    )
-  }
-
-  return (
-    <ellipse
-      cx={x + 3}
-      cy={y + 1}
-      rx={10 * spreadFactor}
-      ry={3.8 * spreadFactor}
-      fill="#062c17"
-      filter="url(#contactBlur)"
-      opacity={0.16 * fadeFactor}
-      pointerEvents="none"
-    />
-  )
-}
-
-function Weed({ x, y }) {
-  return (
-    <g>
-      <ellipse cx={x + 3} cy={y + 1} rx="9" ry="3.6" fill="#052112" opacity="0.28" filter="url(#aoBlur)" />
-      <g stroke="hsl(70,28%,30%)" strokeWidth="1.8" strokeLinecap="round" fill="none">
-        <path d={`M${x},${y} q-2,-9 -7,-15`} />
-        <path d={`M${x},${y} q0,-10 1,-18`} />
-        <path d={`M${x},${y} q3,-8 8,-13`} />
-      </g>
-    </g>
-  )
-}
-
-function Butterfly({ x, y, delay }) {
-  return (
-    <g className="fly" style={{ animationDelay: `-${delay}s` }}>
-      <g transform={`translate(${x},${y})`}>
-        <ellipse cx="-4" rx="4.5" ry="2.6" transform="rotate(-25 -4 0)" fill="hsl(350,60%,72%)" />
-        <ellipse cx="4" rx="4.5" ry="2.6" transform="rotate(25 4 0)" fill="hsl(350,60%,72%)" />
-      </g>
-    </g>
-  )
-}
-
-/* Legend icons */
-function LegendBloomIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="5" r="3" fill="#097739" />
-      <circle cx="14.5" cy="9" r="3" fill="#75b33e" />
-      <circle cx="5.5" cy="9" r="3" fill="#75b33e" />
-      <circle cx="10" cy="11.5" r="3" fill="#b6f263" />
-      <rect x="9" y="13" width="2" height="5" rx="1" fill="#594a36" />
-    </svg>
-  )
-}
-
-function LegendDroopIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" fill="none">
-      <path d="M7 17 C7 10, 12 6, 15 9" stroke="#6c6f43" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M15 9 C16 11, 15 13, 13.5 14 C12.5 12.5, 13 10.2, 15 9Z" fill="#9a9368" />
-    </svg>
-  )
-}
-
-function LegendWeedIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" fill="none">
-      <path d="M10 17 Q7 11 4 7" stroke="#53653b" strokeWidth="2" strokeLinecap="round" />
-      <path d="M10 17 Q10 10 10.5 4" stroke="#53653b" strokeWidth="2" strokeLinecap="round" />
-      <path d="M10 17 Q13 11 16 8" stroke="#53653b" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function LegendDropletIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d="M10 2.5 C14 7.5 15.5 10.8 15.5 13 C15.5 16 13 18 10 18 C7 18 4.5 16 4.5 13 C4.5 10.8 6 7.5 10 2.5Z"
-        fill="#2246c4"
-        stroke="#161f18"
-        strokeWidth="1.2"
-      />
-    </svg>
-  )
-}
-
-function LegendClickIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" fill="none">
-      <path
-        d="M6.5 3.5 L15 10.5 L11 11.2 L13 16 L10.7 16.9 L8.7 12.1 L5.8 14.3 Z"
-        fill="#161f18"
-        stroke="#161f18"
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-/* One SINGLE tree OR bush OR seedling representing each topic directly on the meadow */
-function TopicSpecimen({ topic, x, y, index, isNext, isPop, isStageUpgrade, onSelect, liftP }) {
-  const r = topic.fresh ?? topic.freshness ?? 0
-  const pct = Math.round(r * 100)
-  const strengthLabel = Number(topic.strength ?? 2).toFixed(1)
-
-  const isTree = r > 0.6
-  const isBush = r > 0.3 && r <= 0.6
-
-  const spriteHref = isTree
-    ? TOPIC_TREES[index % TOPIC_TREES.length]
-    : isBush
-      ? TOPIC_BUSHES[index % TOPIC_BUSHES.length]
-      : null
-
-  const spriteHeight = isTree ? 124 + Math.min(28, (topic.strength ?? 2) * 3) : 72
-
-  // Exploded-view vertical lift (straight up cleanly along Y like an architectural diagram)
-  const liftY = -liftP * (isTree ? 92 : isBush ? 72 : 58)
-
-  function handleKeyDown(e) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      onSelect?.(topic.id)
-    }
-  }
-
-  // Drooping sapling SVG for weak/forgetting topics (fresh <= 0.30)
-  const bend = (1 - r) * 18 * (index % 2 ? 1 : -1)
-  const saplingH = 38 + Math.min(18, (topic.strength ?? 2) * 2.5)
-  const tx = x + bend
-  const ty = y - saplingH * 0.85
-
-  return (
-    <g>
-      {/* Subtle exploded-view vertical guide line tying lifted specimen back to its tile root */}
-      {liftP > 0.04 && (
-        <line
-          x1={x}
-          y1={y}
-          x2={x}
-          y2={y + liftY}
-          stroke="#097739"
-          strokeWidth="1"
-          strokeDasharray="3 4"
-          opacity={Math.min(0.45, liftP * 0.65)}
-          pointerEvents="none"
-        />
-      )}
-
-      {/* Interactive single specimen */}
-      <g
-        className="pl"
-        data-id={topic.id}
-        role="button"
-        tabIndex={0}
-        aria-label={`Teach Bleep ${topic.name}. ${pct}% fresh, strength ${strengthLabel}.`}
-        onClick={() => onSelect?.(topic.id)}
-        onKeyDown={handleKeyDown}
-        style={{
-          transform: `translate3d(0, ${liftY}px, 0)`,
-          willChange: liftP > 0 ? 'transform' : 'auto',
-        }}
-      >
-        <title>{`${topic.name}: ${pct}% fresh, strength ${strengthLabel}`}</title>
-
-        {isNext && (
-          <circle
-            className="ring"
-            cx={x}
-            cy={y - (isTree ? 52 : 28)}
-            r={isTree ? 54 : 38}
-            fill="url(#gl)"
-          />
-        )}
-
-        <g
-          className={isStageUpgrade ? 'stage-upgrade' : (isPop ? 'pop' : 'grow')}
-          style={{ transformOrigin: `${x}px ${y}px`, animationDelay: isStageUpgrade ? '0s' : `${index * 0.07}s` }}
-        >
-          {spriteHref ? (
-            <>
-              <IsoSprite href={spriteHref} x={x} y={y} height={spriteHeight} opacity={0.99} />
-              {isTree && (
-                <RootTuft
-                  x={x}
-                  y={y - 1}
-                  scale={spriteHeight / 145}
-                  opacity={Math.max(0, 1 - liftP * 1.4)}
-                />
-              )}
-            </>
-          ) : (
-            <g>
-              <path
-                d={`M${x},${y} Q${x + bend * 0.3},${y - saplingH * 0.6} ${tx},${ty}`}
-                stroke="#6b6e44"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <g transform={`translate(${tx},${ty}) rotate(${bend * 1.4})`}>
-                <path d={LEAF} fill="#8a8f58" transform="rotate(-15) scale(0.9)" />
-                <path d={LEAF} fill="#727745" transform="rotate(140) scale(0.75)" />
-              </g>
-            </g>
-          )}
-        </g>
-
-        {isNext && (
-          <g transform={`translate(${x}, ${y - (isTree ? spriteHeight * 0.86 : isBush ? 66 : saplingH + 14)})`}>
-            <path
-              className="bob"
-              d="M0,-10 C6,-3 7,1 0,6 C-7,1 -6,-3 0,-10Z"
-              fill="#2246c4"
-              stroke="#0f172a"
-              strokeWidth="1.15"
-              filter="url(#pillShadow)"
-            />
-          </g>
-        )}
-      </g>
-    </g>
-  )
-}
-
-/* Dedicated top-most glass pill label layer — outer static <g>, inner animated <g> */
-function PlantLabel({ topic, x, y, isNext, onSelect, liftP }) {
-  const r = topic.fresh ?? topic.freshness ?? 0
-  const pct = Math.round(r * 100)
-  const labelText = topic.name.length > 16 ? `${topic.name.slice(0, 15)}…` : topic.name
-  const dotColor = r > 0.6 ? '#097739' : r > 0.3 ? '#b57900' : '#b42318'
-  const pillW = Math.max(92, Math.min(126, labelText.length * 4.9 + 46))
-  const pillH = 22
-  const px = x
-  const py = y + 9
-
-  const liftY = -liftP * 112
-
-  return (
-    <g transform={`translate(${px}, ${py})`}>
-      <g
-        className="plant-label-pill"
-        role="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        onClick={() => onSelect?.(topic.id)}
-        style={{
-          cursor: 'pointer',
-          transform: `translate3d(0, ${liftY}px, 0)`,
-          opacity: Math.max(0.2, 1 - Math.max(0, liftP - 0.65) / 0.35),
-          willChange: liftP > 0 ? 'transform, opacity' : 'auto',
-        }}
-      >
-        <circle cx="0" cy="-9" r="2" fill={dotColor} opacity="0.7" />
-        <rect
-          x={-pillW / 2}
-          y="0"
-          width={pillW}
-          height={pillH}
-          rx="11"
-          fill="rgba(255, 255, 255, 0.95)"
-          stroke={isNext ? '#2246c4' : 'rgba(9, 119, 57, 0.22)'}
-          strokeWidth={isNext ? '1.5' : '0.9'}
-          filter="url(#pillShadow)"
-        />
-        <circle cx={-pillW / 2 + 11} cy={pillH / 2} r="3" fill={dotColor} />
-        <text
-          x={-pillW / 2 + 19}
-          y={pillH / 2 + 3}
-          textAnchor="start"
-          fontSize="8.2"
-          fontWeight="700"
-          fill="#111813"
-          fontFamily="var(--font-body)"
-        >
-          {labelText}
-        </text>
-        <text
-          x={pillW / 2 - 9}
-          y={pillH / 2 + 3}
-          textAnchor="end"
-          fontSize="7.6"
-          fontWeight="700"
-          fill={dotColor}
-          fontFamily="var(--font-body)"
-        >
-          {`${pct}%`}
-        </text>
-      </g>
-    </g>
-  )
-}
-
-export default function GardenScene({ data, popId = null, stageTransition = null, highlightNext = false, pure = false, onPlant }) {
-  const trackRef = useRef(null)
-  const prevWeedSpotsRef = useRef([])
-  const [exitingWeeds, setExitingWeeds] = useState([])
-  const scrollP = useScrollDisassembly(trackRef, pure)
+export default function GardenScene({
+  data,
+  userId = null,
+  popId = null,
+  stageTransition = null,
+  highlightNext = false,
+  pure = false,
+  onPlant,
+}) {
+  const canvasRef = useRef(null)
+  const assetsRef = useRef(null)
+  const hitBoxesRef = useRef([])
+  const popMapRef = useRef(new Map())
+  const hoveredRef = useRef(null)
+  const [loaded, setLoaded] = useState(false)
+  const [ecoTick, setEcoTick] = useState(0)
+  const [hovered, setHovered] = useState(null)
+  const [timelapseActive, setTimelapseActive] = useState(false)
+  const [timelapsePct, setTimelapsePct] = useState(0)
+  const [timelapseLabel, setTimelapseLabel] = useState('Seed')
+  const timelapseStartRef = useRef(0)
+  const timelapseActiveRef = useRef(false)
+  const windBoost = 1
 
   const subjects = data?.subjects || []
-  const [assembled, setAssembled] = useState(false)
-  useEffect(() => {
-    setAssembled(false)
-    const id = window.requestAnimationFrame(() => {
-      const t = window.setTimeout(() => setAssembled(true), 60)
-      return () => window.clearTimeout(t)
-    })
-    return () => window.cancelAnimationFrame(id)
-  }, [])
-  const health = data?.health ?? 1
-  const tier = health > 0.66 ? 0 : health > 0.4 ? 1 : 2
   const nextId = data?.next?.id ?? null
 
-  const originX = 400
-  const originY = 90
-  const viewHeight = 540
-
-  const rows = GROUND_GRID.length
-  const cols = GROUND_GRID[0].length
-  const centerR = (rows - 1) / 2
-  const centerC = (cols - 1) / 2
-
-  const topPt = isoToScreen(0, 0, originX, originY)
-  const rightPt = isoToScreen(cols, 0, originX, originY)
-  const botPt = isoToScreen(cols, rows, originX, originY)
-  const leftPt = isoToScreen(0, rows, originX, originY)
-  const diamondPoints = `${topPt.x},${topPt.y} ${rightPt.x},${rightPt.y} ${botPt.x},${botPt.y} ${leftPt.x},${leftPt.y}`
-  const slabDepth = 33
-  const leftCliffPts = `${leftPt.x},${leftPt.y} ${botPt.x},${botPt.y} ${botPt.x},${botPt.y + slabDepth} ${leftPt.x},${leftPt.y + slabDepth}`
-  const rightCliffPts = `${botPt.x},${botPt.y} ${rightPt.x},${rightPt.y} ${rightPt.x},${rightPt.y + slabDepth} ${botPt.x},${botPt.y + slabDepth}`
-
-  // Clean architectural exploded-view waves
-  const globalOverlayOpacity = Math.max(0, 1 - rangeProgress(scrollP, 0.22, 0.5))
-
-  const tiles = []
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const { x, y } = isoToScreen(c, r, originX, originY)
-      const isLeftEdge = r === rows - 1
-      const isRightEdge = c === cols - 1
-      const distNorm = (Math.abs(r - centerR) + Math.abs(c - centerC)) / (centerR + centerC)
-      const tStart = 0.28 + (1 - distNorm) * 0.24
-      const tEnd = Math.min(0.95, tStart + 0.34)
-      const tp = rangeProgress(scrollP, tStart, tEnd)
-
-      const dirX = c - centerC
-      const dirY = r - centerR
-      // Crisp aligned isometric explosion outward (zero chaotic tumbling!)
-      const tx = (dirX - dirY) * 20 * tp
-      const ty = (dirX + dirY) * 11 * tp
-
-      const cp = rangeProgress(scrollP, 0.36, 0.88)
-      const cliffTy = ty + cp * 68
-
-      tiles.push({ r, c, x, y, name: GROUND_GRID[r][c], isLeftEdge, isRightEdge, tp, tx, ty, cp, cliffTy })
-    }
-  }
-
-  // Strictly 1 tree / bush / sapling per topic!
-  const plants = []
-  let totalLate = 0
-  subjects.forEach((subj, si) => {
-    totalLate += subj.late ?? subj.overdue_count ?? 0
-    const hue = HUE[si % HUE.length]
-    ;(subj.topics || []).forEach((topic) => {
-      plants.push({ topic, hue })
+  const { topicItems, totalLate } = useMemo(() => {
+    const list = []
+    let late = 0
+    subjects.forEach((subj, si) => {
+      late += subj.late ?? subj.overdue_count ?? 0
+      ;(subj.topics || []).forEach((topic, ti) => {
+        list.push({
+          topic,
+          subjectName: subj.name,
+          species: TOPIC_SPECIES[list.length % TOPIC_SPECIES.length],
+          slot: TOPIC_SLOTS[list.length % TOPIC_SLOTS.length],
+          phase: (list.length * 1.37 + si * 0.9 + ti * 0.5) % 12,
+        })
+      })
     })
-  })
-
-  const sortedPlants = plants
-    .slice(0, PLANT_SLOTS.length)
-    .map((entry, idx) => ({ ...entry, slot: PLANT_SLOTS[idx], idx }))
-    .sort((a, b) => a.slot.col + a.slot.row - (b.slot.col + b.slot.row))
-
-  const sortedAccents = GROUND_ACCENTS.slice().sort((a, b) => a.col + a.row - (b.col + b.row))
-
-  const weedSpots = [
-    { col: 0.75, row: 4.85 },
-    { col: 1.35, row: 5.15 },
-    { col: 4.85, row: 4.65 },
-    { col: 3.65, row: 5.2 },
-  ].slice(0, Math.min(4, totalLate))
+    try {
+      const prefix = 'sproutly_nested_work_v1:'
+      const keys = userId
+        ? [`${prefix}${userId}`]
+        : Object.keys(localStorage).filter((k) => k.startsWith(prefix))
+      keys.forEach((key) => {
+        const boards = JSON.parse(localStorage.getItem(key) || '[]')
+        if (!Array.isArray(boards)) return
+        boards.forEach((subj, si) => {
+          ;(subj.chapters || []).forEach((ch, ci) => {
+            ;(ch.tasks || []).forEach((t, ti) => {
+              if (list.length >= TOPIC_SLOTS.length) return
+              list.push({
+                topic: {
+                  id: `task-${t.id}`,
+                  name: t.title,
+                  stage: t.done ? 'fruit' : 'sprout',
+                  freshness: t.done ? 1 : 0.45,
+                },
+                subjectName: `${subj.name} · ${ch.title}`,
+                species: FLOWER_SPECIES[(si + ci + ti + list.length) % FLOWER_SPECIES.length],
+                slot: TOPIC_SLOTS[list.length % TOPIC_SLOTS.length],
+                phase: (list.length * 1.15 + ti * 0.7) % 12,
+              })
+            })
+          })
+        })
+      })
+    } catch {
+      const ecoStats = getNestedWorkStats(userId)
+    return { topicItems: list.slice(0, TOPIC_SLOTS.length), totalLate: late + ecoStats.overdue }
+    }
+    const ecoStats = getNestedWorkStats(userId)
+    return { topicItems: list.slice(0, TOPIC_SLOTS.length), totalLate: late + ecoStats.overdue }
+  }, [subjects, userId, ecoTick])
 
   useEffect(() => {
-    const prev = prevWeedSpotsRef.current
-    if (prev.length > weedSpots.length) {
-      const removed = prev.slice(weedSpots.length)
-      setExitingWeeds(removed)
-      const t = setTimeout(() => setExitingWeeds([]), 650)
-      prevWeedSpotsRef.current = weedSpots
-      return () => clearTimeout(t)
+    const onEco = () => setEcoTick((v) => v + 1)
+    window.addEventListener(ECOSYSTEM_EVENT, onEco)
+    return () => window.removeEventListener(ECOSYSTEM_EVENT, onEco)
+  }, [])
+
+  useEffect(() => {
+    if (popId != null) {
+      popMapRef.current.set(String(popId), performance.now())
     }
-    prevWeedSpotsRef.current = weedSpots
-  }, [totalLate])
+  }, [popId, stageTransition])
 
-  const gardenMarkup = (
-    <figure className="garden-figure">
-      <div className="scene">
-        <svg
-          viewBox={`0 0 800 ${viewHeight}`}
-          role="img"
-          aria-label="Your floating isometric study garden. Each tree or plant represents one topic."
-        >
-          <defs>
-            <clipPath id="meadowClip">
-              <polygon points={diamondPoints} />
-            </clipPath>
-            <radialGradient id="gl">
-              <stop offset="0" stopColor="#b6f263" stopOpacity=".85" />
-              <stop offset="1" stopColor="#b6f263" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="shadowCastSoft" cx="42%" cy="50%" r="58%">
-              <stop offset="0%" stopColor="#052613" stopOpacity="0.48" />
-              <stop offset="55%" stopColor="#073219" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#073219" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id="sunWash" x1="12%" y1="5%" x2="88%" y2="95%">
-              <stop offset="0%" stopColor="#fffde0" stopOpacity="0.22" />
-              <stop offset="42%" stopColor="#d9f99d" stopOpacity="0.05" />
-              <stop offset="100%" stopColor="#052e16" stopOpacity="0.12" />
-            </linearGradient>
-            <linearGradient id="leftCliffShade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#b6f263" stopOpacity="0.07" />
-              <stop offset="100%" stopColor="#052414" stopOpacity="0.2" />
-            </linearGradient>
-            <linearGradient id="rightCliffShade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#052815" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#03170c" stopOpacity="0.42" />
-            </linearGradient>
-            <filter id="castBlur" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="5" />
-            </filter>
-            <filter id="contactBlur" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="2.4" />
-            </filter>
-            <filter id="aoBlur" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="1.4" />
-            </filter>
-            <filter id="slabShadowFar" x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="14" />
-            </filter>
-            <filter id="slabShadowNear" x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="5.5" />
-            </filter>
-            <filter id="pillShadow" x="-30%" y="-30%" width="160%" height="180%">
-              <feDropShadow dx="0" dy="3" stdDeviation="3.5" floodColor="#062111" floodOpacity="0.16" />
-            </filter>
-          </defs>
+  useEffect(() => {
+    timelapseActiveRef.current = timelapseActive
+  }, [timelapseActive])
 
-          {tier === 0 && (
-            <>
-              <Butterfly x={290} y={125} delay={0} />
-              <Butterfly x={535} y={140} delay={3} />
-            </>
-          )}
+  function startTimelapse() {
+    if (timelapseActive) {
+      setTimelapseActive(false)
+      setTimelapsePct(0)
+      return
+    }
+    timelapseStartRef.current = performance.now()
+    setTimelapsePct(0)
+    setTimelapseLabel('Seed')
+    setTimelapseActive(true)
+  }
 
-          {/* Layer 0: Soft floating slab drop shadow */}
-          <g pointerEvents="none" opacity={globalOverlayOpacity}>
-            <polygon
-              points={`${leftPt.x + 12},${leftPt.y + slabDepth + 12} ${botPt.x + 12},${botPt.y + slabDepth + 14} ${rightPt.x + 10},${rightPt.y + slabDepth + 10} ${topPt.x + 10},${topPt.y + slabDepth + 8}`}
-              fill="rgba(9, 46, 26, 0.12)"
-              filter="url(#slabShadowFar)"
-            />
-            <polygon
-              points={`${leftPt.x + 4},${leftPt.y + slabDepth + 5} ${botPt.x + 4},${botPt.y + slabDepth + 6} ${rightPt.x + 4},${rightPt.y + slabDepth + 5} ${topPt.x + 4},${topPt.y + slabDepth + 3}`}
-              fill="rgba(6, 30, 17, 0.14)"
-              filter="url(#slabShadowNear)"
-            />
-          </g>
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const res = await fetch(`${BASE}/atlas.json`)
+      const atlas = await res.json()
 
-          {/* Layer 1: Exploded isometric soil cliff bases */}
-          <g>
-            {tiles.map((t) => (
-              <g
-                key={`cliff-${t.r}-${t.c}`}
-                style={{
-                  opacity: assembled ? 1 : 0,
-                  transform: assembled ? 'translateY(0px)' : 'translateY(115px)',
-                  transition: `transform 0.78s cubic-bezier(0.34, 1.56, 0.64, 1) ${(t.r + t.c) * 65}ms, opacity 0.42s ease ${(t.r + t.c) * 65}ms`,
-                }}
-              >
-                {t.isLeftEdge && (
-                  <image
-                    href={tileUrl('side_soil_left')}
-                    x={t.x - TILE_W / 2}
-                    y={t.y}
-                    width={TILE_W}
-                    height={CLIFF_H}
-                    style={{
-                      transform: `translate3d(${t.tx}px, ${t.cliffTy}px, 0)`,
-                      opacity: Math.max(0.25, 1 - t.cp * 0.55),
-                      willChange: scrollP > 0 ? 'transform, opacity' : 'auto',
-                    }}
-                  />
-                )}
-                {t.isRightEdge && (
-                  <image
-                    href={tileUrl('side_soil_right')}
-                    x={t.x - TILE_W / 2}
-                    y={t.y}
-                    width={TILE_W}
-                    height={CLIFF_H}
-                    style={{
-                      transform: `translate3d(${t.tx}px, ${t.cliffTy}px, 0)`,
-                      opacity: Math.max(0.25, 1 - t.cp * 0.55),
-                      willChange: scrollP > 0 ? 'transform, opacity' : 'auto',
-                    }}
-                  />
-                )}
-              </g>
-            ))}
-          </g>
+      const loadImg = (src) =>
+        new Promise((resolve, reject) => {
+          const img = new Image()
+          img.onload = () => resolve(img)
+          img.onerror = reject
+          img.src = src
+        })
 
-          {/* Layer 2: Exploded isometric grass diamond tiles (float up & assemble on load) */}
-          <g>
-            {tiles.map((t) => (
-              <g
-                key={`tile-${t.r}-${t.c}`}
-                style={{
-                  opacity: assembled ? 1 : 0,
-                  transform: assembled ? 'translateY(0px)' : 'translateY(115px)',
-                  transition: `transform 0.78s cubic-bezier(0.34, 1.56, 0.64, 1) ${(t.r + t.c) * 65}ms, opacity 0.42s ease ${(t.r + t.c) * 65}ms`,
-                }}
-              >
-                <image
-                  href={tileUrl(t.name)}
-                  x={t.x - TILE_W / 2}
-                  y={t.y}
-                  width={TILE_W}
-                  height={TILE_H}
-                  style={{
-                    transform: `translate3d(${t.tx}px, ${t.ty}px, 0)`,
-                    willChange: scrollP > 0 ? 'transform' : 'auto',
-                  }}
-                />
-              </g>
-            ))}
-          </g>
+      const ground = await loadImg(`${BASE}/${atlas.ground.file}`)
 
-          {/* 3D bevel cliff shading + sunlight wash (assembled state) */}
-          <g className="garden-overlay-fade" pointerEvents="none" opacity={globalOverlayOpacity}>
-            <polygon points={leftCliffPts} fill="url(#leftCliffShade)" />
-            <polygon points={rightCliffPts} fill="url(#rightCliffShade)" />
-            <line x1={topPt.x} y1={topPt.y + 0.5} x2={leftPt.x} y2={leftPt.y + 0.5} stroke="#eaffc2" strokeWidth="1.4" strokeOpacity="0.65" />
-            <line x1={leftPt.x} y1={leftPt.y + 0.5} x2={botPt.x} y2={botPt.y + 0.5} stroke="#d6f89c" strokeWidth="1.2" strokeOpacity="0.55" />
-            <polygon points={diamondPoints} fill="url(#sunWash)" />
-          </g>
+      const plants = {}
+      await Promise.all(
+        Object.entries(atlas.plants).map(async ([name, meta]) => {
+          const src = `${BASE}/plants_x4/${name}.png`
+          let img
+          let mult = 4
+          try {
+            img = await loadImg(src)
+          } catch {
+            img = await loadImg(`${BASE}/${meta.file}`)
+            mult = 1
+          }
+          plants[name] = {
+            ...meta,
+            img,
+            shadow: buildShadowCanvas(img),
+            mult,
+          }
+        }),
+      )
 
-          {/* Grounded directional shadows clipped to the grass meadow */}
-          <g clipPath="url(#meadowClip)" pointerEvents="none" opacity={globalOverlayOpacity}>
-            {sortedAccents.map((item, idx) => {
-              const { x, y } = isoToScreen(item.col, item.row, originX, originY)
-              return (
-                <GroundShadow
-                  key={`ash-${idx}`}
-                  x={x}
-                  y={y + TILE_H / 2}
-                  kind={item.kind}
-                  height={item.height}
-                  liftProgress={rangeProgress(scrollP, 0.12 + idx * 0.03, 0.52)}
-                />
-              )
-            })}
-            {sortedPlants.map(({ topic, slot, idx }, orderIdx) => {
-              const { x, y } = isoToScreen(slot.col, slot.row, originX, originY)
-              const r = topic.fresh ?? topic.freshness ?? 0
-              const kind = r > 0.6 ? 'tree' : r > 0.3 ? 'bush' : 'small'
-              const h = kind === 'tree' ? 124 + Math.min(28, (topic.strength ?? 2) * 3) : 72
-              return (
-                <GroundShadow
-                  key={`psh-${idx}`}
-                  x={x}
-                  y={y + TILE_H / 2}
-                  kind={kind}
-                  height={h}
-                  liftProgress={rangeProgress(scrollP, 0.06 + orderIdx * 0.035, 0.48)}
-                />
-              )
-            })}
-          </g>
+      const fences = {}
+      await Promise.all(
+        Object.entries(atlas.fences).map(async ([name, meta]) => {
+          const img = await loadImg(`${BASE}/${meta.file}`)
+          fences[name] = {
+            ...meta,
+            img,
+            shadow: buildShadowCanvas(img),
+          }
+        }),
+      )
 
-          {/* Minimal ground accents (rocks, daisies, grass tufts — NO extra fake trees!) */}
-          <g pointerEvents="none">
-            {sortedAccents.map((item, idx) => {
-              const { x, y } = isoToScreen(item.col, item.row, originX, originY)
-              const ap = rangeProgress(scrollP, 0.16 + idx * 0.03, 0.58)
-              return (
-                <g
-                  key={`acc-${idx}`}
-                  style={{
-                    opacity: assembled ? 1 : 0,
-                    transform: assembled ? 'translateY(0px)' : 'translateY(48px)',
-                    transition: `transform 0.62s cubic-bezier(0.34, 1.68, 0.64, 1) ${520 + idx * 65}ms, opacity 0.35s ease ${520 + idx * 65}ms`,
-                  }}
-                >
-                  <g
-                    style={{
-                      transform: `translate3d(0, ${-36 * ap}px, 0)`,
-                      willChange: scrollP > 0 ? 'transform' : 'auto',
-                    }}
-                  >
-                    <IsoSprite href={item.href} x={x} y={y + TILE_H / 2} height={item.height} opacity={0.96} />
-                  </g>
-                </g>
-              )
-            })}
-          </g>
+      if (!cancelled) {
+        assetsRef.current = { atlas, ground, plants, fences }
+        setLoaded(true)
+      }
+    }
+    load().catch((err) => console.error('GardenScene tileset load error:', err))
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
-          {/* Overdue weeds + short exit animation when a task is completed */}
-          {exitingWeeds.map((spot, wi) => {
-            const { x, y } = isoToScreen(spot.col, spot.row, originX, originY)
-            return (
-              <g key={`weed-exit-${wi}`} className="weed-exit" style={{ transformOrigin: `${x}px ${y + TILE_H / 2}px` }}>
-                <Weed x={x} y={y + TILE_H / 2} />
-              </g>
-            )
-          })}
-          {weedSpots.map((spot, wi) => {
-            const { x, y } = isoToScreen(spot.col, spot.row, originX, originY)
-            const wp = rangeProgress(scrollP, 0.18 + wi * 0.035, 0.56)
-            return (
-              <g key={`weed-${wi}`} style={{ transform: `translate3d(0, ${-42 * wp}px, 0)` }}>
-                <Weed x={x} y={y + TILE_H / 2} />
-              </g>
-            )
-          })}
+  useEffect(() => {
+    if (!loaded || !canvasRef.current || !assetsRef.current) return
+    const canvas = canvasRef.current
+    const ctx = canvas.getContext('2d')
+    const { atlas, ground, plants, fences } = assetsRef.current
 
-          {!pure && plants.length === 0 && (
-            <g opacity={Math.max(0, 1 - rangeProgress(scrollP, 0.05, 0.28))}>
-              <rect x="215" y="255" width="370" height="42" rx="21" fill="#ffffff" stroke="#097739" strokeWidth="1.2" filter="url(#pillShadow)" />
-              <text x="400" y="281" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#161f18" fontFamily="var(--font-body)">
-                Add a subject and a topic to plant your first tree.
-              </text>
-            </g>
-          )}
+    const ART_W = 264
+    const ART_H = 182
+    const OFF_X = -1
+    const OFF_Y = 2
 
-          {/* Layer 3: Single tree/bush/plant per topic (elevated cleanly on scroll) */}
-          {sortedPlants.map(({ topic, slot, idx }, orderIdx) => {
-            const { x, y } = isoToScreen(slot.col, slot.row, originX, originY)
-            const fresh = topic.fresh ?? topic.freshness ?? 0
-            const isNext = topic.id === nextId && (highlightNext || fresh < 0.7)
-            const liftP = rangeProgress(scrollP, 0.04 + orderIdx * 0.035, 0.56 + orderIdx * 0.03)
-            return (
-              <TopicSpecimen
-                key={topic.id}
-                topic={topic}
-                x={x}
-                y={y + TILE_H / 2}
-                index={idx}
-                isNext={isNext}
-                isPop={popId === topic.id}
-                isStageUpgrade={stageTransition?.topicId === topic.id}
-                onSelect={onPlant}
-                liftP={liftP}
-              />
-            )
-          })}
+    const motes = Array.from({ length: 14 }, (_, i) => ({
+      x: (i * 19.3) % ART_W,
+      y: 20 + ((i * 23.7) % (ART_H - 42)),
+      r: 0.55 + (i % 3) * 0.25,
+      sp: 0.14 + (i % 4) * 0.05,
+      ph: i * 1.1,
+    }))
 
-          {/* Layer 4: Dedicated top-most glass pill labels */}
-          {!pure &&
-            sortedPlants.map(({ topic, slot }, orderIdx) => {
-              const { x, y } = isoToScreen(slot.col, slot.row, originX, originY)
-              const fresh = topic.fresh ?? topic.freshness ?? 0
-              const isNext = topic.id === nextId && (highlightNext || fresh < 0.7)
-              const liftP = rangeProgress(scrollP, 0.0 + orderIdx * 0.03, 0.48 + orderIdx * 0.03)
-              return (
-                <PlantLabel
-                  key={`lbl-${topic.id}`}
-                  topic={topic}
-                  x={x}
-                  y={y + TILE_H / 2}
-                  isNext={isNext}
-                  onSelect={onPlant}
-                  liftP={liftP}
-                />
-              )
-            })}
-        </svg>
-      </div>
+    let rafId = 0
+    const start = performance.now()
+    const TIMELAPSE_MS = 7800
+    const HOLD_END_MS = 1600
+    let lastUiUpdate = 0
 
-      {!pure && (
-        <figcaption className="garden-caption" style={{ opacity: Math.max(0, 1 - rangeProgress(scrollP, 0.04, 0.28)) }}>
-          <ul className="garden-legend" aria-label="Garden legend">
-            <li className="legend-item">
-              <LegendClickIcon />
-              <span>Tap to teach</span>
-            </li>
-            <li className="legend-item">
-              <LegendBloomIcon />
-              <span>Tree = remembered</span>
-            </li>
-            <li className="legend-item">
-              <LegendDroopIcon />
-              <span>Sapling = forgetting</span>
-            </li>
-            <li className="legend-item">
-              <LegendWeedIcon />
-              <span>Weeds = overdue</span>
-            </li>
-            <li className="legend-item">
-              <LegendDropletIcon />
-              <span>Study next</span>
-            </li>
-          </ul>
-        </figcaption>
-      )}
-    </figure>
-  )
+    function render(now) {
+      const t = (now - start) / 1000
 
-  if (pure) {
-    return (
-      <div ref={trackRef} className="garden-scroll-track">
-        <div className="garden-scroll-sticky">{gardenMarkup}</div>
-      </div>
-    )
+      // Smooth timelapse progress (0 -> 1 over TIMELAPSE_MS, hold at Mature, then exit)
+      let tlProgress = null
+      if (timelapseActiveRef.current) {
+        const elapsed = now - timelapseStartRef.current
+        const raw = Math.min(1, elapsed / TIMELAPSE_MS)
+        tlProgress = raw
+        if (now - lastUiUpdate > 60) {
+          lastUiUpdate = now
+          setTimelapsePct(Math.round(raw * 100))
+          setTimelapseLabel(STAGE_NAMES[Math.min(5, Math.floor(raw * 5.99))])
+        }
+        if (elapsed >= TIMELAPSE_MS + HOLD_END_MS) {
+          timelapseActiveRef.current = false
+          setTimelapseActive(false)
+          setTimelapsePct(0)
+          tlProgress = null
+        }
+      }
+      const rect = canvas.getBoundingClientRect()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const cw = Math.max(320, Math.round(rect.width))
+      const ch = Math.max(240, Math.round(rect.height))
+
+      if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
+        canvas.width = cw * dpr
+        canvas.height = ch * dpr
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, cw, ch)
+
+      const scale = Math.min(cw / ART_W, ch / ART_H) * 0.92
+      const drawX = (cw - ART_W * scale) / 2
+      const drawY = (ch - ART_H * scale) / 2
+
+      // Clean neutral backdrop (no yellow tint)
+
+      ctx.save()
+      ctx.translate(drawX, drawY)
+      ctx.scale(scale, scale)
+
+      // Subtle soft shadow under the grass diamond (no dirt cliff)
+      ctx.save()
+      ctx.fillStyle = 'rgba(15, 35, 20, 0.08)'
+      ctx.beginPath()
+      ctx.moveTo(133 + OFF_X, 51 + OFF_Y)
+      ctx.lineTo(245 + OFF_X, 107 + OFF_Y)
+      ctx.lineTo(133 + OFF_X, 163 + OFF_Y)
+      ctx.lineTo(21 + OFF_X, 107 + OFF_Y)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+
+      ctx.imageSmoothingEnabled = false
+      const [tw, th] = atlas.ground.cell
+      atlas.tiles.forEach((tile) => {
+        ctx.drawImage(ground, tile.v * tw, 0, tw, th, tile.x + OFF_X, tile.y + OFF_Y, tw, th)
+      })
+
+
+
+      const queue = []
+
+      PERIMETER_PROPS.forEach((p, i) => {
+        if (p.fence) {
+          queue.push({ kind: 'fence', name: p.n, x: p.x + OFF_X, y: p.y + OFF_Y, key: `f-${i}` })
+        } else {
+          queue.push({
+            kind: 'ambient',
+            name: p.n,
+            x: p.x + OFF_X,
+            y: p.y + OFF_Y,
+            stage:
+              tlProgress != null
+                ? Math.max(0, Math.min(5, Math.round(Math.max(0, (tlProgress - (i % 4) * 0.06) / 0.82) * 5)))
+                : 5,
+            phase: p.phase || i,
+            key: `a-${i}`,
+          })
+        }
+      })
+
+      topicItems.forEach((item, idx) => {
+        const stagger = (idx % 6) * 0.055
+        const tlStage =
+          tlProgress != null
+            ? Math.max(0, Math.min(5, Math.round(Math.max(0, (tlProgress - stagger) / (1 - 0.28)) * 5)))
+            : resolveStageIndex(item.topic)
+        queue.push({
+          kind: 'topic',
+          name: item.species,
+          ...item,
+          x: item.slot.x + OFF_X,
+          y: item.slot.y + OFF_Y,
+          stage: tlStage,
+        })
+      })
+
+      queue.sort((a, b) => a.y - b.y)
+
+      const sunSkew = 0.72 + Math.sin(t * 0.25) * 0.03
+      const sunScaleY = 0.34
+      const newHitBoxes = []
+
+      ctx.save()
+      ctx.beginPath()
+      ctx.moveTo(133 + OFF_X, 48 + OFF_Y)
+      ctx.lineTo(245 + OFF_X, 104 + OFF_Y)
+      ctx.lineTo(133 + OFF_X, 160 + OFF_Y)
+      ctx.lineTo(21 + OFF_X, 104 + OFF_Y)
+      ctx.closePath()
+      ctx.clip()
+
+      queue.forEach((obj) => {
+        if (obj.kind === 'fence') {
+          const f = fences[obj.name]
+          if (!f) return
+          const [fw, fh] = f.size
+          const [ax, ay] = f.anchor
+          ctx.save()
+          ctx.translate(obj.x, obj.y)
+          ctx.transform(1, 0.04, 0.56, 0.24, 0, 0)
+          ctx.globalAlpha = 0.16
+          ctx.filter = 'blur(0.9px)'
+          ctx.drawImage(f.shadow, -ax, -ay, fw, fh)
+          ctx.filter = 'none'
+          ctx.restore()
+          return
+        }
+
+        const p = plants[obj.name]
+        if (!p) return
+        const [cellW, cellH] = p.cell
+        const [ax, ay] = p.anchor
+        const m = p.mult
+        const frame = Math.floor((t * p.fps * windBoost + obj.phase * 2) % atlas.frames)
+        const stageRow = obj.stage
+        const stageFactor = 0.35 + (stageRow / 5) * 0.65
+        const isTree = p.type === 'tree'
+        const isBush = p.type === 'bush'
+        const swayPx = Math.sin(t * (p.fps * 0.36) * windBoost + obj.phase) * (isTree ? 0.06 : 0.03)
+
+        ctx.save()
+        ctx.translate(obj.x, obj.y)
+        ctx.transform(1, 0.05, 0.58 + swayPx, 0.26 * (isTree ? 1.05 : 0.85), 0, 0)
+        ctx.globalAlpha = isTree ? 0.18 * stageFactor : isBush ? 0.16 * stageFactor : 0.12 * stageFactor
+        ctx.filter = 'blur(1.2px)'
+        ctx.drawImage(
+          p.shadow,
+          frame * cellW * m,
+          stageRow * cellH * m,
+          cellW * m,
+          cellH * m,
+          -ax,
+          -ay,
+          cellW,
+          cellH,
+        )
+        ctx.filter = 'none'
+        ctx.restore()
+
+        const aoRx = (isTree ? 7.5 : isBush ? 6.2 : 4.2) * stageFactor
+        const aoRy = (isTree ? 2.6 : 1.9) * stageFactor
+        ctx.save()
+        ctx.globalAlpha = 0.24 * stageFactor
+        ctx.fillStyle = '#0c2412'
+        ctx.filter = 'blur(0.8px)'
+        ctx.beginPath()
+        ctx.ellipse(obj.x, obj.y + 0.3, aoRx, aoRy, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.filter = 'none'
+        ctx.restore()
+      })
+
+      ctx.restore()
+
+      const weedCoords = [
+        [68 + OFF_X, 122 + OFF_Y],
+        [82 + OFF_X, 129 + OFF_Y],
+        [152 + OFF_X, 126 + OFF_Y],
+        [128 + OFF_X, 138 + OFF_Y],
+      ]
+      for (let i = 0; i < Math.min(4, totalLate); i++) {
+        drawWeed(ctx, weedCoords[i][0], weedCoords[i][1], t, 2.2)
+      }
+
+      queue.forEach((obj) => {
+        if (obj.kind === 'fence') {
+          const f = fences[obj.name]
+          if (!f) return
+          const [fw, fh] = f.size
+          const [ax, ay] = f.anchor
+          ctx.drawImage(f.img, obj.x - ax, obj.y - ay, fw, fh)
+          return
+        }
+
+        const p = plants[obj.name]
+        if (!p) return
+        const [cellW, cellH] = p.cell
+        const [ax, ay] = p.anchor
+        const m = p.mult
+        const frame = Math.floor((t * p.fps * windBoost + obj.phase * 2) % atlas.frames)
+        const stageRow = obj.stage
+
+        let bounce = 1
+        if (obj.kind === 'topic') {
+          const pt = popMapRef.current.get(String(obj.topic.id))
+          if (pt) {
+            const elapsed = (now - pt) / 1000
+            if (elapsed < 0.7) {
+              bounce = 1 + Math.sin(elapsed * Math.PI * 3.5) * 0.14 * (1 - elapsed / 0.7)
+            }
+          }
+        }
+
+        const isNext = obj.kind === 'topic' && highlightNext && nextId != null && obj.topic.id === nextId
+        const isHover = obj.kind === 'topic' && hoveredRef.current?.id === obj.topic.id
+
+        if (isNext || isHover) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 4)
+          ctx.save()
+          ctx.strokeStyle = isHover ? '#16a34a' : `rgba(37, 99, 235, ${0.55 + pulse * 0.4})`
+          ctx.lineWidth = isHover ? 1.5 : 1.15
+          ctx.beginPath()
+          ctx.ellipse(obj.x, obj.y + 0.5, 11 + pulse * 2.5, 5 + pulse * 1.1, 0, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
+        }
+
+        ctx.save()
+        ctx.translate(obj.x, obj.y)
+        if (bounce !== 1 || isHover) {
+          const s = bounce * (isHover ? 1.06 : 1)
+          ctx.scale(s, s)
+        }
+        ctx.imageSmoothingEnabled = false
+        ctx.drawImage(
+          p.img,
+          frame * cellW * m,
+          stageRow * cellH * m,
+          cellW * m,
+          cellH * m,
+          -ax,
+          -ay,
+          cellW,
+          cellH,
+        )
+        ctx.restore()
+
+        if (obj.kind === 'topic') {
+          const screenX = drawX + obj.x * scale
+          const screenY = drawY + obj.y * scale
+          const hitW = Math.max(28, cellW * 0.78 * scale)
+          const hitH = Math.max(30, cellH * (0.35 + (stageRow / 5) * 0.65) * scale)
+          newHitBoxes.push({
+            id: obj.topic.id,
+            topic: obj.topic,
+            subjectName: obj.subjectName,
+            stageName: STAGE_NAMES[stageRow],
+            species: obj.name,
+            x: screenX,
+            y: screenY,
+            left: screenX - hitW / 2,
+            right: screenX + hitW / 2,
+            top: screenY - hitH,
+            bottom: screenY + 10,
+          })
+
+          if (isHover || isNext) {
+            ctx.save()
+            ctx.font = '600 4.6px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+            const pct = Math.round((obj.topic.freshness ?? 0) * 100)
+            const label = `${obj.topic.name} · ${pct}%`
+            const twPx = ctx.measureText(label).width + 6
+            const lx = obj.x - twPx / 2
+            const ly = obj.y - Math.max(12, cellH * (0.35 + (stageRow / 5) * 0.55)) - 9
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)'
+            ctx.strokeStyle = isHover ? '#16a34a' : '#2563eb'
+            ctx.lineWidth = 0.55
+            ctx.beginPath()
+            ctx.roundRect(lx, ly, twPx, 7.6, 3.8)
+            ctx.fill()
+            ctx.stroke()
+            ctx.fillStyle = '#0f172a'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(label, obj.x, ly + 4)
+            ctx.restore()
+          }
+        }
+      })
+
+      motes.forEach((mote) => {
+        const mx = (mote.x + t * mote.sp * 16 * windBoost) % ART_W
+        const my = mote.y + Math.sin(t * 1.1 + mote.ph) * 2.5
+        const alpha = 0.16 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.8 + mote.ph))
+        ctx.fillStyle = `rgba(255, 250, 210, ${alpha})`
+        ctx.beginPath()
+        ctx.arc(mx, my, mote.r, 0, Math.PI * 2)
+        ctx.fill()
+      })
+
+      ctx.restore()
+      hitBoxesRef.current = newHitBoxes
+      rafId = window.requestAnimationFrame(render)
+    }
+
+    rafId = window.requestAnimationFrame(render)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [loaded, topicItems, totalLate, highlightNext, nextId])
+
+  function findHit(clientX, clientY) {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return null
+    const x = clientX - rect.left
+    const y = clientY - rect.top
+    for (let i = hitBoxesRef.current.length - 1; i >= 0; i--) {
+      const box = hitBoxesRef.current[i]
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        return box
+      }
+    }
+    return null
+  }
+
+  function handleMove(e) {
+    const hit = findHit(e.clientX, e.clientY)
+    hoveredRef.current = hit
+    setHovered(hit)
+  }
+
+  function handleClick(e) {
+    const hit = findHit(e.clientX, e.clientY)
+    if (hit && onPlant) onPlant(hit.id)
   }
 
   return (
-    <div ref={trackRef} className="garden-scroll-inline">
-      {gardenMarkup}
-    </div>
+    <figure className="garden-figure" style={{ margin: 0, width: '100%' }}>
+      <div
+        className="scene"
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: pure ? 'min(72vh, 580px)' : '360px',
+          borderRadius: '18px',
+          background: 'transparent',
+          overflow: 'hidden',
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          onMouseMove={handleMove}
+          onMouseLeave={() => {
+            hoveredRef.current = null
+            setHovered(null)
+          }}
+          onClick={handleClick}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'block',
+            cursor: hovered ? 'pointer' : 'default',
+          }}
+          aria-label="Your animated isometric study garden"
+        />
+
+        {!loaded && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: '13px',
+              color: '#475569',
+            }}
+          >
+            Loading living garden...
+          </div>
+        )}
+
+        {hovered && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 12,
+              bottom: 12,
+              padding: '8px 12px',
+              borderRadius: '12px',
+              background: 'rgba(255,255,255,0.94)',
+              border: '1px solid rgba(15,23,42,0.08)',
+              boxShadow: '0 8px 24px rgba(15,23,42,0.10)',
+              fontSize: '12px',
+              lineHeight: 1.35,
+              pointerEvents: 'none',
+            }}
+          >
+            <strong style={{ display: 'block', color: '#0f172a' }}>{hovered.topic.name}</strong>
+            <span style={{ color: '#475569' }}>
+              {hovered.subjectName} · {hovered.stageName} · {Math.round((hovered.topic.freshness ?? 0) * 100)}% fresh
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={startTimelapse}
+          aria-label={timelapseActive ? 'Stop garden timelapse' : 'Play garden timelapse'}
+          style={{
+            position: 'absolute',
+            right: 12,
+            bottom: 12,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '7px',
+            padding: '7px 14px',
+            borderRadius: '999px',
+            border: timelapseActive ? '1px solid rgba(21,128,61,0.35)' : '1px solid rgba(15,23,42,0.10)',
+            background: timelapseActive ? '#15803d' : 'rgba(255,255,255,0.92)',
+            color: timelapseActive ? '#ffffff' : '#0f172a',
+            boxShadow: '0 4px 14px rgba(15,23,42,0.08)',
+            backdropFilter: 'blur(8px)',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            overflow: 'hidden',
+            transition: 'transform 140ms ease, background 180ms ease',
+          }}
+        >
+          <span aria-hidden="true" style={{ fontSize: '10px', lineHeight: 1 }}>
+            {timelapseActive ? '■' : '▶'}
+          </span>
+          <span>
+            {timelapseActive ? `${timelapseLabel} · ${timelapsePct}%` : 'Timelapse'}
+          </span>
+          {timelapseActive && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                bottom: 0,
+                height: '2px',
+                width: `${timelapsePct}%`,
+                background: '#86efac',
+                transition: 'width 60ms linear',
+              }}
+            />
+          )}
+        </button>
+      </div>
+    </figure>
   )
 }

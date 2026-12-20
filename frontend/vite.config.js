@@ -17,6 +17,7 @@ export default defineConfig({
       '/privacy': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/terms': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/cookies': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/welcome': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },
   },
 })
