@@ -1079,12 +1079,15 @@ def api_subject_detail(request, pk):
     unauth = _require_auth(request)
     if unauth:
         return unauth
-    subject = get_object_or_404(Subject, pk=pk, user=request.user)
 
     if request.method == 'DELETE':
-        Task.objects.filter(subject=subject).delete()
-        subject.delete()
-        return JsonResponse({'deleted': True, 'id': pk})
+        subject = Subject.objects.filter(pk=pk, user=request.user).first()
+        if subject:
+            Task.objects.filter(subject=subject).delete()
+            subject.delete()
+        return JsonResponse({'deleted': True, 'ok': True, 'id': pk, 'deleted_id': pk})
+
+    subject = get_object_or_404(Subject, pk=pk, user=request.user)
 
     data = _json_body(request)
     form = SubjectForm(
