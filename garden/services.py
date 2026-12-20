@@ -440,14 +440,15 @@ def garden_state(user):
 
         for t in subj_topics:
             events = topic_events(t)
+            f_events = freshness(t, events)
             t_tasks = list(t.tasks.all())
             t_total = len(t_tasks)
             t_done = sum(1 for tk in t_tasks if tk.done)
             if t_total > 0:
                 pct_val = round((t_done / t_total) * 100.0, 1)
-                f = round(t_done / t_total, 3)
+                f = round(t_done / t_total, 3) if t_done > 0 else f_events
                 if t_done == 0:
-                    st = 'seed'
+                    st = stage(t, events, f_events)
                 elif pct_val < 35:
                     st = 'sprout'
                 elif pct_val < 70:
@@ -458,9 +459,9 @@ def garden_state(user):
                     st = 'fruit'
                 ev_text = f"{t_done}/{t_total} tasks taught ({round(pct_val)}% grown)"
             else:
-                f = 0.0
-                st = 'seed'
-                ev_text = "No tasks yet — seed planted"
+                f = f_events
+                st = stage(t, events, f_events)
+                ev_text = topic_evidence(t, events, st, f_events)
             t_focus = sum(ev.minutes for ev in events if ev.kind == 'focus' and ev.minutes > 0)
             t_scores = [ev.score for ev in events if ev.kind == 'check' and ev.score is not None]
             t_calc = calculateGarden(t_focus, t_scores)
@@ -471,6 +472,7 @@ def garden_state(user):
                 'name': t.name,
                 'freshness': round(f, 3),
                 'fresh': round(f, 3),
+                'growth_pct': round(f * 100, 1),
                 'stage': t_calc['stage'],
                 'topic_stage': st,
                 'health': t_calc['health'],
