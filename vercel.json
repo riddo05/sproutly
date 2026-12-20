@@ -5,22 +5,29 @@
     {
       "src": "sproutly/wsgi.py",
       "use": "@vercel/python",
-      "config": { "maxLambdaSize": "15mb", "runtime": "python3.12" }
+      "config": {
+        "maxLambdaSize": "15mb",
+        "runtime": "python3.12"
+      }
     },
     {
       "src": "frontend/package.json",
       "use": "@vercel/static-build",
-      "config": { "distDir": "dist" }
+      "config": {
+        "distDir": "dist"
+      }
     }
   ],
   "routes": [
     {
       "src": "^/$",
       "status": 302,
-      "headers": { "Location": "/welcome/" }
+      "headers": {
+        "Location": "/welcome/"
+      }
     },
     {
-      "src": "^/(api|accounts|admin|user|garden|welcome|privacy|terms|cookies|static)(/.*)?$",
+      "src": "^/(api|accounts|admin|welcome|privacy|terms|cookies|static)(/.*)?$",
       "dest": "sproutly/wsgi.py"
     },
     {

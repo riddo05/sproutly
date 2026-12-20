@@ -90,11 +90,52 @@ def _serialize_user(user):
     }
 
 
+
+def _topic_task_growth(topic):
+    """Compute deterministic task-based growth (100% / total_tasks per done task)."""
+    tasks = list(topic.tasks.all()) if hasattr(topic, '_prefetched_objects_cache') and 'tasks' in topic._prefetched_objects_cache else list(Task.objects.filter(topic=topic).order_by('id'))
+    total = len(tasks)
+    done = sum(1 for tk in tasks if tk.done)
+    if total == 0:
+        pct = 0.0
+        per_task = 0.0
+    else:
+        pct = round((done / total) * 100.0, 1)
+        per_task = round(100.0 / total, 1)
+    if total == 0 or done == 0:
+        growth_stage = 'seed'
+    elif done >= total:
+        growth_stage = 'fruit'
+    elif pct >= 70:
+        growth_stage = 'bloom'
+    elif pct >= 35:
+        growth_stage = 'leafy'
+    else:
+        growth_stage = 'sprout'
+    return {
+        'tasks': [
+            {
+                'id': tk.id,
+                'title': tk.title,
+                'due_date': tk.due_date.isoformat() if tk.due_date else None,
+                'done': tk.done,
+                'growth_share': per_task,
+            }
+            for tk in tasks
+        ],
+        'total_tasks': total,
+        'done_tasks': done,
+        'growth_pct': pct,
+        'per_task_pct': per_task,
+        'growth_stage': growth_stage,
+    }
+
+
 def _serialize_topics(user):
     topics = (
         Topic.objects.filter(subject__user=user)
         .select_related('subject')
-        .prefetch_related('events')
+        .prefetch_related('events', 'tasks')
         .order_by('subject__name', 'name')
     )
     items = []
@@ -102,6 +143,9 @@ def _serialize_topics(user):
         events = topic_events(t)
         f = freshness(t, events)
         st = stage(t, events, f)
+        tg = _topic_task_growth(t)
+        effective_stage = tg['growth_stage'] if tg['total_tasks'] > 0 else st
+        effective_fresh = round(tg['growth_pct'] / 100.0, 3) if tg['total_tasks'] > 0 else round(f, 3)
         items.append({
             'id': t.id,
             'subject_id': t.subject_id,
@@ -109,10 +153,15 @@ def _serialize_topics(user):
             'name': t.name,
             'keywords': t.keywords,
             'strength': round(t.strength, 2),
-            'freshness': round(f, 3),
-            'fresh': round(f, 3),
-            'stage': st,
-            'evidence': topic_evidence(t, events, st, f),
+            'freshness': effective_fresh,
+            'fresh': effective_fresh,
+            'stage': effective_stage,
+            'growth_pct': tg['growth_pct'],
+            'done_tasks': tg['done_tasks'],
+            'total_tasks': tg['total_tasks'],
+            'per_task_pct': tg['per_task_pct'],
+            'tasks': tg['tasks'],
+            'evidence': topic_evidence(t, events, effective_stage, effective_fresh),
             'last_reviewed': t.last_reviewed.isoformat(),
         })
     return items
@@ -121,8 +170,8 @@ def _serialize_topics(user):
 def _serialize_tasks(user):
     today = timezone.localdate()
     tasks = (
-        Task.objects.filter(user=user)
-        .select_related('subject')
+        Task.objects.filter(user=user, topic__isnull=False)
+        .select_related('subject', 'topic')
         .order_by(F('due_date').asc(nulls_last=True), 'done', 'title')
     )
     return [
@@ -131,6 +180,8 @@ def _serialize_tasks(user):
             'title': task.title,
             'subject_id': task.subject_id,
             'subject_name': task.subject.name if task.subject else None,
+            'topic_id': task.topic_id,
+            'topic_name': task.topic.name if task.topic else None,
             'due_date': task.due_date.isoformat() if task.due_date else None,
             'done': task.done,
             'overdue': bool(task.due_date and task.due_date < today and not task.done),
@@ -441,10 +492,17 @@ def api_tasks(request):
 
     if request.method == 'POST':
         data = _json_body(request)
+        raw_topic_id = data.get('topic_id') or data.get('topic') or None
+        raw_subject_id = data.get('subject_id') or data.get('subject') or None
+        if raw_topic_id and not raw_subject_id:
+            t_obj = Topic.objects.filter(pk=raw_topic_id, subject__user=request.user).first()
+            if t_obj:
+                raw_subject_id = t_obj.subject_id
         form = TaskForm(
             {
                 'title': (data.get('title') or '').strip(),
-                'subject': data.get('subject_id') or data.get('subject') or None,
+                'subject': raw_subject_id,
+                'topic': raw_topic_id,
                 'due_date': data.get('due_date') or None,
             },
             user=request.user,
@@ -453,6 +511,8 @@ def api_tasks(request):
             return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
         task = form.save(commit=False)
         task.user = request.user
+        if task.topic and not task.subject_id:
+            task.subject_id = task.topic.subject_id
         task.save()
         return JsonResponse({'tasks': _serialize_tasks(request.user)}, status=201)
 
@@ -519,7 +579,13 @@ def api_teach(request):
         return JsonResponse({'error': 'Write a short explanation before sending to Bleep.'}, status=400)
 
     topic = get_object_or_404(Topic, pk=topic_id, subject__user=request.user)
-    old_stage = stage(topic)
+    task_id = data.get('task_id')
+    target_task = None
+    if task_id:
+        target_task = get_object_or_404(Task, pk=task_id, user=request.user, topic=topic)
+
+    prev_tg = _topic_task_growth(topic)
+    old_stage = prev_tg['growth_stage'] if prev_tg['total_tasks'] > 0 else stage(topic)
     result = ask_bleep(topic, student_text)
     TeachAttempt.objects.create(
         topic=topic,
@@ -527,17 +593,36 @@ def api_teach(request):
         score=result['score'],
         missed=', '.join(result['missed']),
     )
-    record_event(request.user, 'check', topic=topic, score=result['score'])
-    new_stage = stage(topic)
+
+    task_completed = False
+    completed_task_title = None
+    if target_task and result['score'] >= 50:
+        if not target_task.done:
+            target_task.done = True
+            target_task.save(update_fields=['done'])
+        task_completed = True
+        completed_task_title = target_task.title
+
+    record_event(request.user, 'check', topic=topic, task=target_task, score=result['score'])
+    tg = _topic_task_growth(topic)
+    new_stage = tg['growth_stage'] if tg['total_tasks'] > 0 else stage(topic)
 
     return JsonResponse({
         'topic_id': topic.id,
         'topic_name': topic.name,
+        'task_id': target_task.id if target_task else None,
+        'task_completed': task_completed,
+        'completed_task_title': completed_task_title,
+        'growth_pct': tg['growth_pct'],
+        'done_tasks': tg['done_tasks'],
+        'total_tasks': tg['total_tasks'],
+        'per_task_pct': tg['per_task_pct'],
         'student_text': student_text,
         'result': result,
         'pop_id': topic.id,
         'old_stage': old_stage,
         'new_stage': new_stage,
+        'tasks': _serialize_tasks(request.user),
         'garden': garden_state(request.user),
     })
 
@@ -552,7 +637,7 @@ def api_progress(request):
     if unauth:
         return unauth
 
-    topics = Topic.objects.filter(subject__user=request.user).select_related('subject').prefetch_related('events')
+    topics = Topic.objects.filter(subject__user=request.user).select_related('subject').prefetch_related('events', 'tasks')
     freshness_values = []
     weak_plants = []
 
@@ -837,6 +922,7 @@ def api_subject_detail(request, pk):
     subject = get_object_or_404(Subject, pk=pk, user=request.user)
 
     if request.method == 'DELETE':
+        Task.objects.filter(subject=subject).delete()
         subject.delete()
         return JsonResponse({'ok': True, 'deleted_id': pk})
 
@@ -996,6 +1082,7 @@ def api_subject_detail(request, pk):
     subject = get_object_or_404(Subject, pk=pk, user=request.user)
 
     if request.method == 'DELETE':
+        Task.objects.filter(subject=subject).delete()
         subject.delete()
         return JsonResponse({'deleted': True, 'id': pk})
 
@@ -1070,3 +1157,31 @@ def api_ranking(request):
         period = 'weekly'
 
     return JsonResponse(focus_leaderboard(request.user, period=period))
+
+
+@require_http_methods(['PATCH', 'PUT', 'POST', 'DELETE'])
+def api_task_detail(request, pk):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    task = get_object_or_404(Task, pk=pk, user=request.user)
+    if request.method == 'DELETE':
+        task.delete()
+        return JsonResponse({'ok': True, 'deleted_id': pk, 'tasks': _serialize_tasks(request.user)})
+    data = _json_body(request)
+    title = (data.get('title') if 'title' in data else task.title).strip()
+    if not title:
+        return JsonResponse({'error': 'Task title cannot be empty.'}, status=400)
+    task.title = title
+    if 'due_date' in data:
+        task.due_date = data.get('due_date') or None
+    if 'topic_id' in data:
+        tid = data.get('topic_id') or None
+        if tid:
+            t_obj = get_object_or_404(Topic, pk=tid, subject__user=request.user)
+            task.topic = t_obj
+            task.subject_id = t_obj.subject_id
+        else:
+            task.topic = None
+    task.save()
+    return JsonResponse({'ok': True, 'tasks': _serialize_tasks(request.user), 'garden': garden_state(request.user)})

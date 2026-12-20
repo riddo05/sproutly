@@ -43,7 +43,7 @@ class TaskForm(forms.ModelForm):
 
     class Meta:
         model = Task
-        fields = ['title', 'subject', 'due_date']
+        fields = ['title', 'subject', 'topic', 'due_date']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'e.g. Finish lab worksheet'}),
             'subject': forms.Select(attrs={'class': 'form-input'}),
@@ -56,3 +56,6 @@ class TaskForm(forms.ModelForm):
         if user is not None:
             self.fields['subject'].queryset = Subject.objects.filter(user=user)
         self.fields['subject'].required = False
+        self.fields['topic'].required = False
+        if user is not None:
+            self.fields['topic'].queryset = Topic.objects.filter(subject__user=user)

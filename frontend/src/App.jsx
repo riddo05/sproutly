@@ -13,159 +13,13 @@ const ALL_ROUTES = [
   { id: 'progress', path: '/progress', label: 'Progress' },
   { id: 'subjects', path: '/subjects', label: 'Subjects' },
   { id: 'work', path: '/work', label: 'My work' },
-  { id: 'ranking', path: '/ranking', label: 'Ranking' },
   { id: 'settings', path: '/settings', label: 'Settings' },
 ]
 
-const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work', 'ranking']
+const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work']
 
 const PATH_TO_VIEW = Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id]))
 const VIEW_TO_PATH = Object.fromEntries(ALL_ROUTES.map((item) => [item.id, item.path]))
-
-function TopicPicker({ topics, value, onChange, buttonId = 'topic-picker-btn' }) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const wrapRef = useRef(null)
-  const searchRef = useRef(null)
-
-  const selected = topics.find((t) => String(t.id) === String(value)) || topics[0] || null
-  const q = query.trim().toLowerCase()
-  const filtered = q
-    ? topics.filter((t) =>
-        `${t.name} ${t.subject_name} ${t.keywords || ''}`.toLowerCase().includes(q)
-      )
-    : topics
-
-  useEffect(() => {
-    if (!open) return
-    searchRef.current?.focus()
-    function handleOutside(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
-        setOpen(false)
-      }
-    }
-    function handleEsc(e) {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEsc)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEsc)
-    }
-  }, [open])
-
-  const dotFor = (fresh) => (fresh > 0.6 ? '#1f7a49' : fresh > 0.3 ? '#b57900' : '#b42318')
-
-  return (
-    <div className="topic-picker" ref={wrapRef}>
-      <button
-        type="button"
-        id={buttonId}
-        className="topic-picker-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {selected ? (
-          <span className="topic-picker-main">
-            <span className="topic-dot" style={{ background: dotFor(selected.freshness ?? 0) }} />
-            <span style={{ minWidth: 0 }}>
-              <span className="topic-picker-title" style={{ display: 'block' }}>{selected.name}</span>
-              <span className="topic-picker-sub" style={{ display: 'block' }}>
-                {selected.subject_name} · {selected.stage}
-              </span>
-            </span>
-          </span>
-        ) : (
-          <span className="topic-picker-sub">Select a topic</span>
-        )}
-        <span className="topic-picker-right">
-          {selected && (
-            <span className="status-badge tabular">
-              {Math.round((selected.freshness ?? 0) * 100)}%
-            </span>
-          )}
-          <span aria-hidden="true" style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-            {open ? '▲' : '▼'}
-          </span>
-        </span>
-      </button>
-
-      {open && (
-        <div className="topic-picker-menu" role="listbox" aria-label="Choose a topic">
-          <div className="topic-search-wrap">
-            <span className="topic-search-icon" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
-              </svg>
-            </span>
-            <input
-              ref={searchRef}
-              type="text"
-              className="topic-search-input"
-              placeholder="Search topic, subject, or keyword..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button
-                type="button"
-                className="topic-search-clear"
-                aria-label="Clear search"
-                onClick={() => setQuery('')}
-              >
-                ×
-              </button>
-            )}
-          </div>
-
-          {filtered.length ? (
-            <ul className="topic-picker-list">
-              {filtered.map((t) => {
-                const isSelected = selected && String(t.id) === String(selected.id)
-                const pct = Math.round((t.freshness ?? 0) * 100)
-                return (
-                  <li key={t.id}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      className={`topic-picker-option ${isSelected ? 'selected' : ''}`}
-                      onClick={() => {
-                        onChange(String(t.id))
-                        setOpen(false)
-                        setQuery('')
-                      }}
-                    >
-                      <span className="topic-picker-main">
-                        <span className="topic-dot" style={{ background: dotFor(t.freshness ?? 0) }} />
-                        <span>
-                          <span className="topic-picker-title" style={{ display: 'block', fontSize: '0.88rem' }}>
-                            {t.name}
-                          </span>
-                          <span className="topic-picker-sub" style={{ display: 'block' }}>
-                            {t.subject_name} · {t.stage}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="status-badge tabular">{pct}%</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="record-meta" style={{ padding: '0.5rem 0.6rem' }}>
-              No matching topics found.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function getViewFromLocation() {
   const raw = window.location.pathname.replace(/\/+$/, '') || '/'
@@ -243,41 +97,87 @@ const PAGE_TOURS = {
   ],
 }
 
+const TOUR_ICONS = {
+  nav: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" />
+    </svg>
+  ),
+  board: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="5" height="16" rx="1" /><rect x="10" y="4" width="5" height="11" rx="1" /><rect x="17" y="4" width="4" height="14" rx="1" />
+    </svg>
+  ),
+  stats: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 19h16" /><path d="M7 15v-4" /><path d="M12 15V7" /><path d="M17 15v-6" />
+    </svg>
+  ),
+  spark: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+    </svg>
+  ),
+  sprout: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22v-9" /><path d="M12 13C12 8 8 5 3 5c0 5 3 8 9 8z" /><path d="M12 11c0-4 3-7 8-7 0 4-3 7-8 7z" />
+    </svg>
+  ),
+  bell: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  ),
+  list: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 6h11" /><path d="M9 12h11" /><path d="M9 18h11" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" />
+    </svg>
+  ),
+}
+
 const TUTORIAL_STEPS = [
   {
+    icon: 'nav',
     selector: '.primary-nav, .header-nav, nav[aria-label="Primary navigation"]',
     title: 'Navigation bar',
-    body: 'Jump between Today, Garden, Focus, Teach Bleep, My work, Subjects, and Progress from here.',
+    body: 'Switch between Today, Garden, Focus, Teach, and My work — everything stays synced to your live database.',
   },
   {
+    icon: 'stats',
     selector: '.kpi-strip',
-    title: 'Weekly stats',
-    body: 'Track your focus minutes this week, completed tasks, and overall garden health at a glance.',
+    title: 'Live stats',
+    body: 'Track focus minutes this week, active tasks completed, and overall garden health in real time.',
   },
   {
-    selector: '.page-header .btn-primary',
-    title: 'Focus button',
-    body: 'Click Focus to start a distraction-free study block — it auto-pauses if you switch tabs.',
+    icon: 'board',
+    selector: 'a[href="/work"], .dashboard-quick-nav',
+    title: 'My work board',
+    body: 'The single place to organize Subject → Topic/Chapter → Task (like pg 23–39) on a Trello-style dotted-grid board.',
   },
   {
-    selector: '.page-header .btn-accent',
-    title: 'Teach Bleep (AI)',
-    body: 'Explain a topic in your own words. Bleep scores your recall live, flags missed ideas, and asks a follow-up question.',
+    icon: 'spark',
+    selector: 'a[href="/teach"], .page-header .btn-accent',
+    title: 'Teach Bleep to check off tasks',
+    body: 'Pick a task and explain it in your own words. When Bleep verifies your understanding (50%+), it auto-checks off the task.',
   },
   {
+    icon: 'sprout',
     selector: '#home-garden-heading, .garden-section',
     title: 'Study garden',
-    body: 'Every topic lives here as its own plant. Click any tree or sapling to inspect freshness and start reviewing.',
+    body: 'Each topic plants one single seed and splits 100% growth equally across its tasks. Complete them all to grow a full tree.',
   },
   {
+    icon: 'list',
     selector: '[aria-labelledby="priorities-heading"]',
     title: 'Priority queue',
-    body: 'Ranked automatically by recall freshness and upcoming deadlines so you always know what to study next.',
+    body: 'Automatically ranked by upcoming deadlines and pending tasks so you always know what to study next.',
   },
   {
-    selector: '.dashboard-quick-nav',
-    title: 'Quick access',
-    body: 'Open My work, Progress, or Subjects in one click. You can replay this tour anytime from the Tour link in the footer.',
+    icon: 'bell',
+    selector: 'button[aria-label="Notifications"], .header-utility',
+    title: 'Notifications',
+    body: 'See upcoming exams, remaining tasks to teach Bleep, and 100% grown trees right next to your avatar.',
   },
 ]
 
@@ -433,8 +333,26 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
         </div>
 
         <div key={stepIndex} className="tutorial-step-content" style={{ marginBottom: '0.8rem' }}>
-          <h2 className="tour-popover-title">{activeStep.title}</h2>
-          <p className="tour-popover-body">{activeStep.body}</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.35rem' }}>
+            <span
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 9,
+                background: '#f3fce8',
+                border: '1px solid #d7ecc0',
+                color: '#097739',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {TOUR_ICONS[activeStep.icon] || TOUR_ICONS.sprout}
+            </span>
+            <h2 className="tour-popover-title" style={{ margin: 0 }}>{activeStep.title}</h2>
+          </div>
+          <p className="tour-popover-body" style={{ margin: 0 }}>{activeStep.body}</p>
         </div>
 
         <div className="tour-popover-footer">
@@ -622,6 +540,203 @@ function useEmailAvatar(email, explicitUrl) {
   }, [email, explicitUrl])
 
   return url
+}
+
+function NotificationsMenu({ dashboard, subjectsData, onNavigate, onOpenTeach }) {
+  const [open, setOpen] = useState(false)
+  const [readIds, setReadIds] = useState(() => new Set())
+  const wrapRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onDocClick(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const items = []
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  ;(subjectsData?.subjects || []).forEach((s) => {
+    if (s.exam_date) {
+      const d = new Date(s.exam_date + 'T00:00:00')
+      const diff = Math.round((d - today) / 86400000)
+      if (diff >= 0 && diff <= 14) {
+        items.push({
+          id: `exam-${s.id}`,
+          title: `${s.name} exam ${diff === 0 ? 'today' : `in ${diff} day${diff === 1 ? '' : 's'}`}`,
+          meta: s.exam_date,
+          action: () => onNavigate('work'),
+        })
+      }
+    }
+    ;(s.topics || []).forEach((t) => {
+      const tasks = t.tasks || []
+      const done = t.done_tasks ?? tasks.filter((tk) => tk.done).length
+      const total = t.total_tasks ?? tasks.length
+      if (total > 0 && done === total) {
+        items.push({
+          id: `tree-${t.id}`,
+          title: `🌳 ${t.name} reached 100%!`,
+          meta: `${s.name} · Full tree grown`,
+          action: () => onNavigate('garden'),
+        })
+      } else if (total > done) {
+        const nextTask = tasks.find((tk) => !tk.done)
+        items.push({
+          id: `pending-${t.id}`,
+          title: `${total - done} task${total - done === 1 ? '' : 's'} left in ${t.name}`,
+          meta: nextTask ? `Next: ${nextTask.title}` : s.name,
+          action: () => (nextTask && onOpenTeach ? onOpenTeach(t.id, nextTask.id) : onNavigate('teach')),
+        })
+      }
+    })
+  })
+
+  if (items.length === 0 && (dashboard?.priority?.length || 0) > 0) {
+    dashboard.priority.slice(0, 3).forEach((item, idx) => {
+      items.push({
+        id: `prio-${idx}`,
+        title: item.title,
+        meta: item.reason,
+        action: () => onNavigate(item.action_view || 'work'),
+      })
+    })
+  }
+
+  const unreadCount = items.filter((it) => !readIds.has(it.id)).length
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+      <button
+        type="button"
+        aria-label="Notifications"
+        title="Notifications"
+        onClick={() => setOpen((o) => !o)}
+        style={{
+          position: 'relative',
+          width: 36,
+          height: 36,
+          borderRadius: 999,
+          border: '1px solid #e4e4e7',
+          background: open ? '#f4f4f5' : '#ffffff',
+          color: '#27272a',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginRight: 8,
+        }}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        {unreadCount > 0 && (
+          <span
+            style={{
+              position: 'absolute',
+              top: 4,
+              right: 5,
+              minWidth: 16,
+              height: 16,
+              padding: '0 4px',
+              borderRadius: 999,
+              background: '#097739',
+              color: '#ffffff',
+              fontSize: '0.65rem',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              lineHeight: 1,
+            }}
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 10px)',
+            right: 0,
+            width: 310,
+            maxWidth: '90vw',
+            background: '#ffffff',
+            border: '1px solid #e4e4e7',
+            borderRadius: 14,
+            boxShadow: '0 14px 36px rgba(0, 0, 0, 0.12)',
+            zIndex: 80,
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.7rem 0.9rem', borderBottom: '1px solid #f4f4f5' }}>
+            <strong style={{ fontSize: '0.88rem', color: '#18181b' }}>Notifications</strong>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setReadIds(new Set(items.map((it) => it.id)))}
+                style={{ border: 'none', background: 'transparent', color: '#097739', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+          <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+            {items.length > 0 ? (
+              items.map((it) => {
+                const isRead = readIds.has(it.id)
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => {
+                      setReadIds((prev) => new Set(prev).add(it.id))
+                      setOpen(false)
+                      it.action()
+                    }}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      border: 'none',
+                      borderBottom: '1px solid #f4f4f5',
+                      background: isRead ? '#ffffff' : '#f8fafc',
+                      padding: '0.7rem 0.9rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                    }}
+                  >
+                    <span style={{ fontSize: '0.83rem', fontWeight: isRead ? 500 : 600, color: '#18181b' }}>{it.title}</span>
+                    <span style={{ fontSize: '0.74rem', color: '#71717a' }}>{it.meta}</span>
+                  </button>
+                )
+              })
+            ) : (
+              <p style={{ margin: 0, padding: '1rem', fontSize: '0.83rem', color: '#71717a', textAlign: 'center' }}>
+                All caught up! No notifications right now.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function AvatarMenu({ user, onNavigate, onLogout }) {
@@ -885,11 +1000,14 @@ export default function App() {
   const [subjectsData, setSubjectsData] = useState({ subjects: [], topics: [] })
   const [tasks, setTasks] = useState([])
   const [progressData, setProgressData] = useState(null)
-  const [rankingPeriod, setRankingPeriod] = useState('weekly')
-  const [rankingData, setRankingData] = useState(null)
-  const [rankingLoading, setRankingLoading] = useState(false)
 
   const [selectedTopicId, setSelectedTopicId] = useState('')
+  const [selectedTaskId, setSelectedTaskId] = useState('')
+  const [workTaskForms, setWorkTaskForms] = useState({})
+  const [addingTopicForSubject, setAddingTopicForSubject] = useState(null)
+  const [addingSubjectOpen, setAddingSubjectOpen] = useState(false)
+  const [editingTaskId, setEditingTaskId] = useState(null)
+  const [editTaskTitle, setEditTaskTitle] = useState('')
   const [twoMinCheck, setTwoMinCheck] = useState(false)
   const [popId, setPopId] = useState(null)
   const [stageTransition, setStageTransition] = useState(null)
@@ -907,14 +1025,6 @@ export default function App() {
   const [timerSeconds, setTimerSeconds] = useState(0)
   const [timerRunning, setTimerRunning] = useState(false)
   const [pausedByTab, setPausedByTab] = useState(false)
-  const [autoPauseOnTabLeave, setAutoPauseOnTabLeave] = useState(() => {
-    try {
-      const saved = window.localStorage.getItem('sproutly_auto_pause_tab')
-      return saved === null ? true : saved === 'true'
-    } catch {
-      return true
-    }
-  })
   const [timerStatus, setTimerStatus] = useState('Pauses automatically when you switch tabs.')
 
   const [teachText, setTeachText] = useState('')
@@ -1056,18 +1166,6 @@ export default function App() {
     }
   }, [])
 
-  const loadRanking = useCallback(async (period = rankingPeriod) => {
-    setRankingLoading(true)
-    try {
-      const rank = await api.ranking(period)
-      setRankingData(rank)
-    } catch (err) {
-      showFlash(err.message, 'error')
-    } finally {
-      setRankingLoading(false)
-    }
-  }, [rankingPeriod, showFlash])
-
   const loadAllData = useCallback(async () => {
     const boot = await api.bootstrap()
     applyBootstrap(boot)
@@ -1077,8 +1175,7 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-    api.ranking(rankingPeriod).then(setRankingData).catch(() => {})
-  }, [applyBootstrap, user?.id, rankingPeriod])
+  }, [applyBootstrap, user?.id])
 
   useEffect(() => {
     let mounted = true
@@ -1119,16 +1216,7 @@ export default function App() {
   }, [timerRunning])
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem('sproutly_auto_pause_tab', String(autoPauseOnTabLeave))
-    } catch {
-      // Ignore storage errors
-    }
-  }, [autoPauseOnTabLeave])
-
-  useEffect(() => {
     function onVisibility() {
-      if (!autoPauseOnTabLeave) return
       if (document.hidden && timerRunning) {
         setPausedByTab(true)
         setTimerRunning(false)
@@ -1141,7 +1229,7 @@ export default function App() {
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [timerRunning, pausedByTab, autoPauseOnTabLeave])
+  }, [timerRunning, pausedByTab])
 
   function openInspectTopic(topicId) {
     const subs = dashboard?.garden?.subjects || []
@@ -1160,15 +1248,6 @@ export default function App() {
     setTwoMinCheck(isCheck)
     setTeachResult(null)
     navigate('teach')
-  }
-
-  function openFocusForTopic(topicId) {
-    setSelectedTopicId(String(topicId))
-    setTimerRunning(false)
-    setPausedByTab(false)
-    setTimerSeconds(0)
-    setTimerStatus('Pauses automatically when you switch tabs.')
-    navigate('focus')
   }
 
   async function handleAuthSubmit(e) {
@@ -1208,7 +1287,6 @@ export default function App() {
       setSubjectsData({ subjects: [], topics: [] })
       setTasks([])
       setProgressData(null)
-      setRankingData(null)
       setFlash(null)
       navigate('today')
     } catch (err) {
@@ -1430,7 +1508,9 @@ export default function App() {
     if (!topicId || !teachText.trim()) return
     setTeachBusy(true)
     try {
-      const res = await api.teach({ topic_id: Number(topicId), student_text: teachText })
+      const payload = { topic_id: Number(topicId), student_text: teachText }
+      if (selectedTaskId) payload.task_id = Number(selectedTaskId)
+      const res = await api.teach(payload)
       setTeachResult(res)
       setPopId(res.pop_id)
       if (res.old_stage && res.new_stage && res.old_stage !== res.new_stage) {
@@ -1438,11 +1518,62 @@ export default function App() {
         setTimeout(() => setStageTransition(null), 1800)
       }
       await loadAllData()
-      navigate('garden')
+      if (res.task_completed && res.completed_task_title) {
+        showFlash(`Checked off "${res.completed_task_title}"! ${res.topic_name} grew to ${Math.round(res.growth_pct)}% (${res.done_tasks}/${res.total_tasks} tasks).`)
+        setSelectedTaskId('')
+        setTeachText('')
+      } else if (res.task_id && res.result?.score < 50) {
+        showFlash(`Score ${res.result.score}/100 — add a bit more detail so Bleep can check off this task.`, 'info')
+      } else {
+        navigate('garden')
+      }
     } catch (err) {
       showFlash(err.message, 'error')
     } finally {
       setTeachBusy(false)
+    }
+  }
+
+  async function handleAddTopicTask(e, topicId, subjectId) {
+    e.preventDefault()
+    const raw = workTaskForms[topicId] || { title: '', due_date: '' }
+    if (!raw.title.trim()) return
+    try {
+      await api.createTask({
+        title: raw.title.trim(),
+        topic_id: topicId,
+        subject_id: subjectId,
+        due_date: raw.due_date || null,
+      })
+      setWorkTaskForms((p) => ({ ...p, [topicId]: { title: '', due_date: '' } }))
+      await loadAllData()
+      showFlash('Task added to chapter.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleSaveTaskRename(e, taskId) {
+    e.preventDefault()
+    if (!editTaskTitle.trim()) return
+    try {
+      await api.updateTask(taskId, { title: editTaskTitle.trim() })
+      setEditingTaskId(null)
+      await loadAllData()
+      showFlash('Task updated.')
+    } catch (err) {
+      showFlash(err.message, 'error')
+    }
+  }
+
+  async function handleDeleteWorkTask(task) {
+    if (!window.confirm(`Delete task "${task.title}"?`)) return
+    try {
+      await api.deleteTask(task.id)
+      await loadAllData()
+      showFlash(`Deleted "${task.title}".`)
+    } catch (err) {
+      showFlash(err.message, 'error')
     }
   }
 
@@ -1532,6 +1663,7 @@ export default function App() {
 
           {user && (
             <div className="header-utility">
+              <NotificationsMenu dashboard={dashboard} subjectsData={subjectsData} onNavigate={navigate} onOpenTeach={openTeachForTopic} />
               <AvatarMenu user={user} onNavigate={navigate} onLogout={handleLogout} />
             </div>
           )}
@@ -1776,17 +1908,7 @@ export default function App() {
                     <div className="kpi-tile">
                       <dt>Tasks done</dt>
                       <dd>
-                        {(() => {
-                                let nt = 0
-                                let nd = 0
-                                try {
-                                  const raw = JSON.parse(localStorage.getItem(`sproutly_nested_work_v1:${user?.id || 'guest'}`) || '[]')
-                                  if (Array.isArray(raw)) {
-                                    raw.forEach((s) => (s.chapters || []).forEach((c) => (c.tasks || []).forEach((t) => { nt += 1; if (t.done) nd += 1 })))
-                                  }
-                                } catch {}
-                                return `${(dashboard?.tasks_done ?? 0) + nd} / ${(dashboard?.tasks_total ?? 0) + nt}`
-                              })()}
+                        {dashboard?.tasks_done ?? 0} / {dashboard?.tasks_total ?? 0}
                       </dd>
                     </div>
                     <div className="kpi-tile">
@@ -1817,12 +1939,6 @@ export default function App() {
 
                         
 
-                        {dashboard?.garden?.breakdown && (
-                          <div className="notice" role="status">
-                            <span>{dashboard.garden.breakdown}</span>
-                          </div>
-                        )}
-
                         {highlightNext && dashboard?.garden?.why && (
                           <div className="notice" role="status">
                             <span>{dashboard.garden.why}</span>
@@ -1833,17 +1949,11 @@ export default function App() {
                           <div className="panel stack-sm" role="region" aria-label="Plant inspect">
                             <div className="panel-head">
                               <div>
-                                <p className="record-meta">
-                                  {inspectedTopic.subjectName} · {inspectedTopic.stage}
-                                  {inspectedTopic.condition ? ` (${inspectedTopic.condition})` : ''}
-                                </p>
+                                <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
                                 <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
                               </div>
                               <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
                             </div>
-                            {inspectedTopic.breakdown && (
-                              <p className="record-meta" style={{ fontWeight: 600 }}>{inspectedTopic.breakdown}</p>
-                            )}
                             <p className="record-meta">{inspectedTopic.evidence}</p>
                             <div className="action-row">
                               <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
@@ -1951,26 +2061,15 @@ export default function App() {
                     pure={true}
                     onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
                   />
-                  {dashboard?.garden?.breakdown && (
-                    <div className="notice" role="status">
-                      <span>{dashboard.garden.breakdown}</span>
-                    </div>
-                  )}
                   {inspectedTopic && (
                     <div className="panel stack-sm" role="region" aria-label="Plant inspect">
                       <div className="panel-head">
                         <div>
-                          <p className="record-meta">
-                            {inspectedTopic.subjectName} · {inspectedTopic.stage}
-                            {inspectedTopic.condition ? ` (${inspectedTopic.condition})` : ''}
-                          </p>
+                          <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
                           <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
                         </div>
                         <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
                       </div>
-                      {inspectedTopic.breakdown && (
-                        <p className="record-meta" style={{ fontWeight: 600 }}>{inspectedTopic.breakdown}</p>
-                      )}
                       <p className="record-meta">{inspectedTopic.evidence}</p>
                       <div className="action-row">
                         <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
@@ -1991,9 +2090,7 @@ export default function App() {
                     <div>
                       <h1 className="page-title">Focus timer</h1>
                       <p className="page-lead">
-                        {autoPauseOnTabLeave
-                          ? 'Auto-pauses when you leave this tab.'
-                          : 'Keeps running even if you switch tabs.'}
+                        Auto-pauses when you leave this tab.
                       </p>
                     </div>
                   </div>
@@ -2002,37 +2099,24 @@ export default function App() {
                     <section className="panel stack-md" aria-label="Focus session controls">
                       <div className="field">
                         <label htmlFor="focus-topic">Topic</label>
-                        <TopicPicker
-                          topics={subjectsData.topics}
+                        <select
+                          id="focus-topic"
+                          className="form-control"
                           value={selectedTopicId}
-                          onChange={setSelectedTopicId}
-                          buttonId="focus-topic"
-                        />
+                          onChange={(e) => setSelectedTopicId(e.target.value)}
+                        >
+                          {subjectsData.topics.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.subject_name} — {t.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div className="timer-face" data-running={timerRunning ? 'true' : 'false'} aria-live="off">
                         <p className="timer-clock">{formatClock(timerSeconds)}</p>
                         <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>
                       </div>
-
-                      <label className="checkbox-row" style={{ justifyContent: 'center' }}>
-                        <input
-                          type="checkbox"
-                          checked={autoPauseOnTabLeave}
-                          onChange={(e) => {
-                            const next = e.target.checked
-                            setAutoPauseOnTabLeave(next)
-                            if (!timerRunning) {
-                              setTimerStatus(
-                                next
-                                  ? 'Pauses automatically when you switch tabs.'
-                                  : 'Timer will keep running if you switch tabs.'
-                              )
-                            }
-                          }}
-                        />
-                        <span className="record-meta">Auto-pause when leaving this tab</span>
-                      </label>
 
                       <div className="action-row" style={{ justifyContent: 'center' }}>
                         <button
@@ -2084,16 +2168,43 @@ export default function App() {
                       <form className="panel form-stack" onSubmit={handleTeachSubmit}>
                         <div className="field">
                           <label htmlFor="teach-topic">Topic</label>
-                          <TopicPicker
-                            topics={subjectsData.topics}
+                          <select
+                            id="teach-topic"
+                            className="form-control"
                             value={selectedTopicId}
-                            onChange={(id) => {
-                              setSelectedTopicId(id)
-                              setTeachResult(null)
-                            }}
-                            buttonId="teach-topic"
-                          />
+                            onChange={(e) => setSelectedTopicId(e.target.value)}
+                          >
+                            {subjectsData.topics.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.subject_name} — {t.name} ({Math.round(t.growth_pct ?? t.freshness * 100)}%)
+                              </option>
+                            ))}
+                          </select>
                         </div>
+
+                        {(() => {
+                          const activeTopic = (subjectsData.topics || []).find((t) => String(t.id) === String(selectedTopicId || subjectsData.topics?.[0]?.id))
+                          const topicTasks = activeTopic?.tasks || []
+                          if (!topicTasks.length) return null
+                          return (
+                            <div className="field">
+                              <label htmlFor="teach-task">Task to check off (auto-completed when Bleep verifies)</label>
+                              <select
+                                id="teach-task"
+                                className="form-control"
+                                value={selectedTaskId}
+                                onChange={(e) => setSelectedTaskId(e.target.value)}
+                              >
+                                <option value="">Just review topic (no specific task)</option>
+                                {topicTasks.map((tk) => (
+                                  <option key={tk.id} value={tk.id}>
+                                    {tk.done ? '✓ ' : '○ '}{tk.title} (+{tk.growth_share ?? activeTopic.per_task_pct ?? 0}%)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )
+                        })()}
 
                         <div className="field">
                           <label htmlFor="teach-text">Your explanation</label>
@@ -2238,7 +2349,7 @@ export default function App() {
                   <div className="page-header">
                     <div>
                       <h1 className="page-title">Subjects and topics</h1>
-                      <p className="page-lead">Manage the topics and keywords in your garden.</p>
+                      <p className="page-lead">Read-only overview. Register, edit, and delete subjects, chapters, and tasks from <a href="/work" onClick={(e) => handleNavClick(e, 'work')} style={{ color: '#097739', fontWeight: 600 }}>My work</a>.</p>
                     </div>
                   </div>
 
@@ -2384,164 +2495,475 @@ export default function App() {
                     </div>
 
                     <div className="span-5 stack-md">
-                      <form className="panel form-stack" onSubmit={handleAddSubject}>
-                        <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add subject</h2>
-                        <div className="field">
-                          <label htmlFor="sub-name">Name</label>
-                          <input
-                            id="sub-name"
-                            type="text"
-                            required
-                            className="form-control"
-                            placeholder="e.g. Biology"
-                            value={subjectForm.name}
-                            onChange={(e) => setSubjectForm((p) => ({ ...p, name: e.target.value }))}
-                          />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="sub-exam">Exam date (optional)</label>
-                          <input
-                            id="sub-exam"
-                            type="date"
-                            className="form-control"
-                            value={subjectForm.exam_date}
-                            onChange={(e) => setSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
-                          />
-                        </div>
-                        <button type="submit" className="btn-primary">Add subject</button>
-                      </form>
-
-                      <form className="panel form-stack" onSubmit={handleAddTopic}>
-                        <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Add topic</h2>
-                        {subjectsData.subjects?.length ? (
-                          <>
-                            <div className="field">
-                              <label htmlFor="top-sub">Subject</label>
-                              <select
-                                id="top-sub"
-                                required
-                                className="form-control"
-                                value={topicForm.subject_id}
-                                onChange={(e) => setTopicForm((p) => ({ ...p, subject_id: e.target.value }))}
-                              >
-                                {subjectsData.subjects.map((s) => (
-                                  <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="field">
-                              <label htmlFor="top-name">Topic name</label>
-                              <input
-                                id="top-name"
-                                type="text"
-                                required
-                                className="form-control"
-                                placeholder="e.g. Photosynthesis"
-                                value={topicForm.name}
-                                onChange={(e) => setTopicForm((p) => ({ ...p, name: e.target.value }))}
-                              />
-                            </div>
-                            <div className="field">
-                              <label htmlFor="top-kw">Keywords</label>
-                              <textarea
-                                id="top-kw"
-                                rows={2}
-                                className="form-control"
-                                placeholder="chloroplast, chlorophyll, sunlight"
-                                value={topicForm.keywords}
-                                onChange={(e) => setTopicForm((p) => ({ ...p, keywords: e.target.value }))}
-                              />
-                            </div>
-                            <button type="submit" className="btn-primary">Add topic</button>
-                          </>
-                        ) : (
-                          <p className="record-meta">Create a subject first.</p>
-                        )}
-                      </form>
+                      <section className="panel stack-sm">
+                        <h2 className="section-heading">Manage in My work</h2>
+                        <p className="record-meta" style={{ margin: 0 }}>
+                          All subjects, chapters/topics, and tasks are registered exclusively in My work so every seed in your garden and every Teach Bleep check stays 100% in sync.
+                        </p>
+                        <button type="button" className="btn-primary" onClick={() => navigate('work')}>
+                          Open My work
+                        </button>
+                      </section>
                     </div>
                   </div>
                 </div>
               )}
 
               {view === 'work' && (
-                <div className="stack-md">
+                <div
+                  className="stack-md"
+                  style={{
+                    backgroundColor: '#ffffff',
+                    backgroundImage: 'radial-gradient(#d4d4d8 1px, transparent 1px)',
+                    backgroundSize: '22px 22px',
+                    borderRadius: 18,
+                    padding: '1.25rem',
+                    margin: '-0.5rem -0.5rem 0',
+                  }}
+                >
                   <div className="page-header">
                     <div>
                       <h1 className="page-title">My work</h1>
-                      <p className="page-lead">Organize subjects, chapters, and small tasks inside each chapter.</p>
+                      <p className="page-lead">Organize subjects, chapters/topics, and tasks — each topic plants one seed, and teaching Bleep auto-checks off each task to grow it to 100%.</p>
                     </div>
                   </div>
-                  <NestedWorkTree
-                    user={user}
-                    seedSubjects={dashboard?.garden?.subjects || []}
-                    todayItems={dashboard?.today_items || []}
-                    onTeachTopic={(topicId) => openTeachForTopic(topicId)}
-                    onFocusTopic={(topicId) => openFocusForTopic(topicId)}
-                  />
-                </div>
-              )}
 
-              {view === 'ranking' && (
-                <div style={{ maxWidth: '720px', margin: '0 auto', width: '100%' }} className="stack-md">
-                  <div className="page-header spread-row">
-                    <div>
-                      <h1 className="page-title">Student Focus Ranking</h1>
-                      <p className="page-lead">
-                        Ranked by total focus time logged
-                        {rankingData?.current_user_rank ? ` · You are #${rankingData.current_user_rank}` : ''}
-                      </p>
-                    </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '1rem',
+                      overflowX: 'auto',
+                      alignItems: 'flex-start',
+                      paddingBottom: '1rem',
+                      minHeight: '58vh',
+                    }}
+                  >
+                    {(subjectsData.subjects || []).map((subject) => (
+                      <section
+                        key={subject.id}
+                        style={{
+                          flex: '0 0 320px',
+                          background: '#f6f7f8',
+                          border: '1px solid #e4e4e7',
+                          borderRadius: 16,
+                          padding: '0.85rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.65rem',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0 0.15rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', minWidth: 0 }}>
+                            <h2 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: '#18181b' }}>{subject.name}</h2>
+                            {subject.exam_date && (
+                              <span className="status-badge info" style={{ fontSize: '0.7rem', padding: '2px 7px' }}>{subject.exam_date}</span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            title="Delete subject"
+                            aria-label="Delete subject"
+                            onClick={() => handleDeleteSubject(subject)}
+                            style={{
+                              border: 'none',
+                              background: 'transparent',
+                              color: '#71717a',
+                              cursor: 'pointer',
+                              padding: 4,
+                              borderRadius: 6,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M3 6h18" />
+                              <path d="M8 6V4h8v2" />
+                              <path d="M19 6l-1 14H6L5 6" />
+                              <path d="M10 11v6" />
+                              <path d="M14 11v6" />
+                            </svg>
+                          </button>
+                        </div>
 
-                    <div className="ranking-tabs" role="tablist" aria-label="Ranking period">
-                      {[
-                        { id: 'daily', label: 'Daily' },
-                        { id: 'weekly', label: 'Weekly' },
-                        { id: 'all_time', label: 'All time' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={rankingPeriod === tab.id}
-                          className={`ranking-tab ${rankingPeriod === tab.id ? 'active' : ''}`}
-                          onClick={() => {
-                            setRankingPeriod(tab.id)
-                            loadRanking(tab.id)
+                        {(subject.topics || []).map((topic) => {
+                          const tTasks = topic.tasks || []
+                          const doneCnt = topic.done_tasks ?? tTasks.filter((tk) => tk.done).length
+                          const totCnt = topic.total_tasks ?? tTasks.length
+                          const pct = Math.round(topic.growth_pct ?? (totCnt ? (doneCnt / totCnt) * 100 : 0))
+                          const share = totCnt ? (100 / totCnt).toFixed(1).replace(/\.0$/, '') : 0
+                          const formVal = workTaskForms[topic.id] || { title: '', due_date: '' }
+                          return (
+                            <div
+                              key={topic.id}
+                              style={{
+                                background: '#ffffff',
+                                border: '1px solid #e4e4e7',
+                                borderRadius: 12,
+                                padding: '0.75rem',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.5rem',
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.4rem' }}>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#18181b', lineHeight: 1.25 }}>{topic.name}</div>
+                                  <div style={{ fontSize: '0.73rem', color: '#71717a', marginTop: 2 }}>
+                                    {totCnt > 0 ? `${doneCnt}/${totCnt} · ${pct}% (+${share}%)` : 'No tasks yet'}
+                                  </div>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                  <span className="status-badge tabular" style={{ fontSize: '0.68rem', padding: '2px 6px' }}>
+                                    {pct === 100 ? '🌳 100%' : `${pct}%`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    title="Delete topic"
+                                    aria-label="Delete topic"
+                                    onClick={() => handleDeleteTopic(topic)}
+                                    style={{
+                                      border: 'none',
+                                      background: 'transparent',
+                                      color: '#a1a1aa',
+                                      cursor: 'pointer',
+                                      padding: 3,
+                                      borderRadius: 6,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                    }}
+                                  >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M3 6h18" />
+                                      <path d="M8 6V4h8v2" />
+                                      <path d="M19 6l-1 14H6L5 6" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div style={{ height: 5, background: '#ececef', borderRadius: 999, overflow: 'hidden' }}>
+                                <div style={{ height: '100%', width: `${pct}%`, background: pct === 100 ? '#097739' : '#75b33e', transition: 'width 240ms ease' }} />
+                              </div>
+
+                              {tTasks.length > 0 && (
+                                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                  {tTasks.map((tk) => (
+                                    <li
+                                      key={tk.id}
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '0.4rem',
+                                        padding: '0.32rem 0.35rem',
+                                        borderRadius: 8,
+                                        background: tk.done ? '#f4fbee' : 'transparent',
+                                      }}
+                                    >
+                                      {editingTaskId === tk.id ? (
+                                        <form style={{ display: 'flex', width: '100%', gap: 4, alignItems: 'center' }} onSubmit={(e) => handleSaveTaskRename(e, tk.id)}>
+                                          <input
+                                            type="text"
+                                            required
+                                            autoFocus
+                                            className="form-control"
+                                            style={{ flex: 1, minWidth: 0, padding: '4px 8px', fontSize: '0.82rem' }}
+                                            value={editTaskTitle}
+                                            onChange={(e) => setEditTaskTitle(e.target.value)}
+                                          />
+                                          <button type="submit" className="btn-primary btn-sm" style={{ padding: '4px 8px' }}>Save</button>
+                                          <button
+                                            type="button"
+                                            aria-label="Cancel edit"
+                                            onClick={() => setEditingTaskId(null)}
+                                            style={{ border: 'none', background: 'transparent', color: '#71717a', cursor: 'pointer', padding: 4 }}
+                                          >
+                                            ×
+                                          </button>
+                                        </form>
+                                      ) : (
+                                        <>
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0, flex: 1 }}>
+                                            <span style={{ fontWeight: 700, fontSize: '0.82rem', color: tk.done ? '#097739' : '#a1a1aa', flexShrink: 0 }}>
+                                              {tk.done ? '✓' : '○'}
+                                            </span>
+                                            <span
+                                              style={{
+                                                fontSize: '0.84rem',
+                                                color: tk.done ? '#52525b' : '#18181b',
+                                                textDecoration: tk.done ? 'line-through' : 'none',
+                                                overflow: 'hidden',
+                                                textOverflow: 'ellipsis',
+                                                whiteSpace: 'nowrap',
+                                              }}
+                                              title={tk.title}
+                                            >
+                                              {tk.title}
+                                            </span>
+                                          </div>
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                                            {!tk.done && (
+                                              <button
+                                                type="button"
+                                                title={`Teach Bleep (+${share}%)`}
+                                                aria-label="Teach Bleep"
+                                                onClick={() => openTeachForTopic(topic.id, tk.id)}
+                                                style={{
+                                                  border: '1px solid #d7ecc0',
+                                                  background: '#f3fce8',
+                                                  color: '#097739',
+                                                  cursor: 'pointer',
+                                                  padding: '3px 6px',
+                                                  borderRadius: 6,
+                                                  fontSize: '0.72rem',
+                                                  fontWeight: 600,
+                                                  display: 'inline-flex',
+                                                  alignItems: 'center',
+                                                  gap: 3,
+                                                }}
+                                              >
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                                  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+                                                </svg>
+                                                Teach
+                                              </button>
+                                            )}
+                                            <button
+                                              type="button"
+                                              title="Edit task"
+                                              aria-label="Edit task"
+                                              onClick={() => { setEditingTaskId(tk.id); setEditTaskTitle(tk.title) }}
+                                              style={{
+                                                border: 'none',
+                                                background: 'transparent',
+                                                color: '#71717a',
+                                                cursor: 'pointer',
+                                                padding: 4,
+                                                borderRadius: 6,
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                              }}
+                                            >
+                                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M12 20h9" />
+                                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                              </svg>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              title="Delete task"
+                                              aria-label="Delete task"
+                                              onClick={() => handleDeleteWorkTask(tk)}
+                                              style={{
+                                                border: 'none',
+                                                background: 'transparent',
+                                                color: '#b42318',
+                                                cursor: 'pointer',
+                                                padding: 4,
+                                                borderRadius: 6,
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                opacity: 0.78,
+                                              }}
+                                            >
+                                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M3 6h18" />
+                                                <path d="M8 6V4h8v2" />
+                                                <path d="M19 6l-1 14H6L5 6" />
+                                              </svg>
+                                            </button>
+                                          </div>
+                                        </>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+
+                              <form style={{ display: 'flex', gap: 6, marginTop: 2 }} onSubmit={(e) => handleAddTopicTask(e, topic.id, subject.id)}>
+                                <input
+                                  type="text"
+                                  required
+                                  className="form-control"
+                                  style={{ flex: 1, minWidth: 0, padding: '6px 9px', fontSize: '0.82rem' }}
+                                  placeholder="+ Add task (e.g. pg 23–39)"
+                                  value={formVal.title}
+                                  onChange={(e) => setWorkTaskForms((p) => ({ ...p, [topic.id]: { ...formVal, title: e.target.value } }))}
+                                />
+                                <button
+                                  type="submit"
+                                  title="Add task"
+                                  aria-label="Add task"
+                                  className="btn-primary btn-sm"
+                                  style={{ padding: '6px 10px', display: 'inline-flex', alignItems: 'center' }}
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M12 5v14" />
+                                    <path d="M5 12h14" />
+                                  </svg>
+                                </button>
+                              </form>
+                            </div>
+                          )
+                        })}
+
+                        {addingTopicForSubject === subject.id ? (
+                          <form
+                            style={{
+                              background: '#ffffff',
+                              border: '1px solid #d4d4d8',
+                              borderRadius: 12,
+                              padding: '0.7rem',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.45rem',
+                            }}
+                            onSubmit={async (e) => {
+                              await handleAddTopic(e)
+                              setAddingTopicForSubject(null)
+                            }}
+                          >
+                            <input
+                              type="text"
+                              required
+                              autoFocus
+                              className="form-control"
+                              style={{ padding: '6px 9px', fontSize: '0.85rem' }}
+                              placeholder="Topic / chapter name"
+                              value={topicForm.name}
+                              onChange={(e) => setTopicForm((p) => ({ ...p, subject_id: subject.id, name: e.target.value }))}
+                            />
+                            <input
+                              type="text"
+                              className="form-control"
+                              style={{ padding: '6px 9px', fontSize: '0.8rem' }}
+                              placeholder="Keywords for Bleep (optional)"
+                              value={topicForm.keywords}
+                              onChange={(e) => setTopicForm((p) => ({ ...p, subject_id: subject.id, keywords: e.target.value }))}
+                            />
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <button type="submit" className="btn-primary btn-sm" style={{ flex: 1 }}>Plant seed</button>
+                              <button
+                                type="button"
+                                aria-label="Cancel"
+                                onClick={() => setAddingTopicForSubject(null)}
+                                style={{ border: 'none', background: 'transparent', color: '#71717a', cursor: 'pointer', fontSize: '1.2rem', padding: '0 6px' }}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTopicForm({ subject_id: subject.id, name: '', keywords: '' })
+                              setAddingTopicForSubject(subject.id)
+                            }}
+                            style={{
+                              width: '100%',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              padding: '0.55rem 0.75rem',
+                              borderRadius: 10,
+                              border: '1px dashed #d4d4d8',
+                              background: 'transparent',
+                              color: '#52525b',
+                              fontSize: '0.84rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 5v14" />
+                              <path d="M5 12h14" />
+                            </svg>
+                            Add topic
+                          </button>
+                        )}
+                      </section>
+                    ))}
+
+                    <div style={{ flex: '0 0 280px' }}>
+                      {addingSubjectOpen ? (
+                        <form
+                          style={{
+                            background: '#f6f7f8',
+                            border: '1px solid #d4d4d8',
+                            borderRadius: 16,
+                            padding: '0.85rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.5rem',
+                          }}
+                          onSubmit={async (e) => {
+                            await handleAddSubject(e)
+                            setAddingSubjectOpen(false)
                           }}
                         >
-                          {tab.label}
+                          <input
+                            type="text"
+                            required
+                            autoFocus
+                            className="form-control"
+                            style={{ padding: '7px 10px', fontSize: '0.88rem' }}
+                            placeholder="Subject name (e.g. Biology)"
+                            value={subjectForm.name}
+                            onChange={(e) => setSubjectForm((p) => ({ ...p, name: e.target.value }))}
+                          />
+                          <input
+                            type="date"
+                            className="form-control"
+                            style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                            value={subjectForm.exam_date}
+                            onChange={(e) => setSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
+                          />
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <button type="submit" className="btn-primary btn-sm" style={{ flex: 1 }}>Add subject</button>
+                            <button
+                              type="button"
+                              aria-label="Cancel"
+                              onClick={() => setAddingSubjectOpen(false)}
+                              style={{ border: 'none', background: 'transparent', color: '#71717a', cursor: 'pointer', fontSize: '1.2rem', padding: '0 6px' }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubjectForm({ name: '', exam_date: '' })
+                            setAddingSubjectOpen(true)
+                          }}
+                          style={{
+                            width: '100%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            padding: '0.85rem 1rem',
+                            borderRadius: 16,
+                            border: '1.5px dashed #d4d4d8',
+                            background: 'rgba(246,247,248,0.6)',
+                            color: '#3f3f46',
+                            fontSize: '0.9rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 5v14" />
+                            <path d="M5 12h14" />
+                          </svg>
+                          Add subject
                         </button>
-                      ))}
+                      )}
                     </div>
-                  </div>
-
-                  <div className="panel stack-sm">
-                    {rankingLoading && !rankingData?.entries?.length ? (
-                      <p className="record-meta">Loading ranking…</p>
-                    ) : rankingData?.entries?.length ? (
-                      <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                        {rankingData.entries.map((entry) => (
-                          <li
-                            key={entry.username}
-                            className={`ranking-row ${entry.is_current_user ? 'me' : ''}`}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
-                              <span className="ranking-rank">{entry.rank}</span>
-                              <div style={{ minWidth: 0 }}>
-                                <p className="record-title" style={{ margin: 0 }}>
-                                  {entry.display_name}
-                                  {entry.is_current_user ? ' (You)' : ''}
-                                </p>
-                                <p className="record-meta" style={{ margin: 0 }}>@{entry.username}</p>
-                              </div>
-                            </div>
-                            <span className="status-badge healthy tabular">{entry.minutes} min</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="record-meta">No focus time logged yet for this period.</p>
-                    )}
                   </div>
                 </div>
               )}
@@ -2745,7 +3167,6 @@ export default function App() {
                 <li><a href="/progress" onClick={(e) => handleNavClick(e, 'progress')}>Progress</a></li>
                 <li><a href="/subjects" onClick={(e) => handleNavClick(e, 'subjects')}>Subjects</a></li>
                 <li><a href="/work" onClick={(e) => handleNavClick(e, 'work')}>My work</a></li>
-                <li><a href="/ranking" onClick={(e) => handleNavClick(e, 'ranking')}>Ranking</a></li>
                 <li><a href="/settings" onClick={(e) => handleNavClick(e, 'settings')}>Settings</a></li>
               </ul>
             </nav>
@@ -3013,7 +3434,7 @@ export default function App() {
         tasks={tasks}
         onNavigate={(target) => navigate(target)}
         onTeachTopic={(topicId) => openTeachForTopic(topicId)}
-                    onFocusTopic={(topicId) => openFocusForTopic(topicId)}
+                    onFocusTopic={(topicId) => { setFocusTopicId(String(topicId)); navigate('focus') }}
       />
     </div>
   )

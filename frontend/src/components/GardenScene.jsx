@@ -750,27 +750,6 @@ export default function GardenScene({
 
         
       </div>
-
-      {/* Temporary debug panel showing raw inputs the garden receives */}
-      <details style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, border: '1px dashed #b7ceb9', background: '#f8fbf8', fontSize: 12 }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#1f6b43' }}>
-          Garden Debug Inputs ({topicItems.length} plant{topicItems.length === 1 ? '' : 's'})
-        </summary>
-        {topicItems.length ? (
-          <ul style={{ margin: '8px 0 0', paddingLeft: 16, display: 'grid', gap: 4 }}>
-            {topicItems.map(({ topic, subjectName }) => (
-              <li key={topic.id} style={{ color: '#1e293b' }}>
-                <strong>{topic.name}</strong> ({subjectName}): focusMinutes=<code>{topic.focusMinutes ?? 0}</code>,
-                bleepScores=<code>[{Array.isArray(topic.bleepScores) ? topic.bleepScores.join(', ') : ''}]</code>,
-                health=<code>{topic.health ?? 0}</code>, stage=<code>{topic.stage ?? 'seed'}</code>,
-                fresh=<code>{Math.round((topic.freshness ?? 0) * 100)}%</code>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p style={{ margin: '6px 0 0', color: '#475569' }}>No topics yet.</p>
-        )}
-      </details>
     </figure>
   )
 }

@@ -62,6 +62,13 @@ class Task(models.Model):
         blank=True,
         related_name='tasks',
     )
+    topic = models.ForeignKey(
+        Topic,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='tasks',
+    )
     title = models.CharField(max_length=200)
     due_date = models.DateField(null=True, blank=True)
     done = models.BooleanField(default=False)
