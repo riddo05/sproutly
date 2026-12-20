@@ -1,3 +1,4 @@
+import { startBackgroundSync } from './sync'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import GardenScene from './components/GardenScene'
@@ -1395,6 +1396,12 @@ export default function App() {
     }
     api.ranking(rankingPeriod).then(setRankingData).catch(() => {})
   }, [user?.id, rankingPeriod])
+
+  // Silently sync with Turso every 30s while visible + on tab focus/reconnect
+  useEffect(() => {
+    if (!user?.id) return undefined
+    return startBackgroundSync(() => loadAllData(), 30000)
+  }, [user?.id, loadAllData])
 
   async function handleAddSubject(e) {
     e.preventDefault()

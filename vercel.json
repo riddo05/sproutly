@@ -42,5 +42,8 @@
       "src": "/(.*)",
       "dest": "/frontend/index.html"
     }
+  ],
+  "regions": [
+    "sin1"
   ]
 }
