@@ -286,25 +286,97 @@ export default function BleepAssistant({
   return (
     <>
       <style>{`
-        @keyframes bleepOrbFloat {
-          0%, 100% { transform: scale(1) rotate(0deg); }
-          50% { transform: scale(1.06) rotate(12deg); }
+        @keyframes bleepMorph {
+          0%   { border-radius: 56% 44% 52% 48% / 48% 58% 42% 52%; }
+          22%  { border-radius: 44% 56% 46% 54% / 55% 44% 56% 45%; }
+          45%  { border-radius: 52% 48% 58% 42% / 44% 54% 46% 56%; }
+          68%  { border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%; }
+          100% { border-radius: 56% 44% 52% 48% / 48% 58% 42% 52%; }
+        }
+        @keyframes bleepTwitch {
+          0%, 100% { transform: scale(1) translate3d(0, 0, 0) rotate(0deg); }
+          14%      { transform: scale(1.07, 0.96) translate3d(1px, -1px, 0) rotate(4deg); }
+          29%      { transform: scale(0.97, 1.06) translate3d(-1px, 1px, 0) rotate(-3deg); }
+          48%      { transform: scale(1.08) translate3d(0, -2px, 0) rotate(6deg); }
+          63%      { transform: scale(0.99, 1.03) translate3d(1.5px, 0.5px, 0) rotate(-4deg); }
+          82%      { transform: scale(1.05, 0.97) translate3d(-1px, -1px, 0) rotate(3deg); }
+        }
+        @keyframes bleepSwirlA {
+          0%   { transform: rotate(0deg) scale(1.18); }
+          100% { transform: rotate(360deg) scale(1.18); }
+        }
+        @keyframes bleepSwirlB {
+          0%   { transform: rotate(360deg) scale(1.24) translate(4%, -3%); }
+          50%  { transform: rotate(180deg) scale(1.15) translate(-4%, 4%); }
+          100% { transform: rotate(0deg) scale(1.24) translate(4%, -3%); }
+        }
+        @keyframes bleepGlowPulse {
+          0%, 100% {
+            box-shadow:
+              0 0 22px rgba(125, 211, 252, 0.58),
+              0 0 44px rgba(192, 132, 252, 0.34),
+              inset -10px -12px 22px rgba(99, 102, 241, 0.28),
+              inset 10px 10px 20px rgba(255, 255, 255, 0.72);
+          }
+          50% {
+            box-shadow:
+              0 0 32px rgba(96, 165, 250, 0.80),
+              0 0 64px rgba(244, 114, 182, 0.45),
+              inset -12px -10px 26px rgba(139, 92, 246, 0.38),
+              inset 12px 12px 22px rgba(255, 255, 255, 0.86);
+          }
         }
         .bleep-orb {
-          border-radius: 999px;
+          position: relative;
+          overflow: hidden;
+          border-radius: 56% 44% 52% 48% / 48% 58% 42% 52%;
           background:
-            radial-gradient(circle at 28% 24%, rgba(255, 196, 178, 0.95), transparent 56%),
-            radial-gradient(circle at 72% 28%, rgba(165, 224, 255, 0.95), transparent 58%),
-            radial-gradient(circle at 74% 76%, rgba(196, 181, 253, 0.92), transparent 56%),
-            radial-gradient(circle at 26% 74%, rgba(187, 247, 208, 0.88), transparent 58%),
-            #f8fafc;
-          box-shadow:
-            0 0 28px rgba(147, 197, 253, 0.45),
-            0 0 42px rgba(253, 186, 116, 0.25),
-            inset 0 0 18px rgba(255, 255, 255, 0.88);
-          animation: bleepOrbFloat 5.2s ease-in-out infinite;
+            radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.92), transparent 36%),
+            radial-gradient(circle at 72% 28%, rgba(125, 211, 252, 0.96), transparent 58%),
+            radial-gradient(circle at 74% 78%, rgba(196, 181, 253, 0.96), transparent 56%),
+            radial-gradient(circle at 26% 74%, rgba(167, 243, 208, 0.90), transparent 54%),
+            radial-gradient(circle at 50% 50%, rgba(253, 186, 164, 0.86), rgba(224, 242, 254, 0.95));
+          animation:
+            bleepMorph 5.4s ease-in-out infinite,
+            bleepTwitch 3.1s ease-in-out infinite,
+            bleepGlowPulse 2.6s ease-in-out infinite;
+          will-change: transform, border-radius, box-shadow;
         }
-        .bleep-card-strip::-webkit-scrollbar { display: none; }
+        .bleep-orb::before {
+          content: '';
+          position: absolute;
+          inset: -26%;
+          background: conic-gradient(
+            from 0deg,
+            rgba(255, 168, 138, 0.85),
+            rgba(125, 211, 252, 0.92),
+            rgba(167, 139, 250, 0.88),
+            rgba(134, 239, 172, 0.78),
+            rgba(255, 168, 138, 0.85)
+          );
+          filter: blur(11px);
+          opacity: 0.78;
+          mix-blend-mode: hard-light;
+          animation: bleepSwirlA 4.2s linear infinite;
+        }
+        .bleep-orb::after {
+          content: '';
+          position: absolute;
+          inset: -18%;
+          background:
+            radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 34%),
+            conic-gradient(
+              from 180deg,
+              rgba(56, 189, 248, 0.65),
+              rgba(244, 114, 182, 0.60),
+              rgba(250, 204, 21, 0.45),
+              rgba(56, 189, 248, 0.65)
+            );
+          filter: blur(7px);
+          opacity: 0.72;
+          mix-blend-mode: screen;
+          animation: bleepSwirlB 3.4s linear infinite;
+        }
       `}</style>
 
       <div className="bleep-fab-wrap" style={{ position: 'fixed', right: 20, bottom: 66, zIndex: 80 }}>

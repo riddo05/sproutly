@@ -1566,7 +1566,7 @@ export default function App() {
       return
     }
     api.ranking(rankingPeriod).then(setRankingData).catch(() => {})
-  }, [user?.id, rankingPeriod])
+  }, [user?.id, rankingPeriod, view, dashboard?.week_minutes, dashboard?.tasks_done])
 
   // Silently sync with Turso every 30s while visible + on tab focus/reconnect
   useEffect(() => {

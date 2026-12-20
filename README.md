@@ -3,6 +3,7 @@
 Study planner, focus timer, Feynman Teach mode, and living isometric memory garden built by **Team Ragnarok** (**Shafayet Islam Shoroz** & **Ahmed Shahmir Riddo**).
 
 
+- **Live:** https://sprtly.vercel.app
 - **Stack:** Django 5.2 + React 19 / Vite 8 + Turso (libSQL) / SQLite
 
 ## Quick Local Setup
