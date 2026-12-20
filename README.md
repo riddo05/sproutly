@@ -1,5 +1,5 @@
 # Sproutly 
-Live - https://sprtly.vercel.app/welcome/
+
 
 
 Study planner, focus timer, Feynman Teach mode, and living isometric memory garden built by **Team Ragnarok** (**Shafayet Islam Shoroz** & **Ahmed Shahmir Riddo**).
