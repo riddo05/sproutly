@@ -8,6 +8,116 @@ from django.utils import timezone
 from .models import Exam, StudyEvent, Subject, Task, Topic
 
 
+TEACH_GARDEN_CONFIG = {
+    'weekly_focus_target': 120,
+    'recency_weights': [1.0, 0.85, 0.7, 0.55, 0.4],  # most recent first, up to 5 Bleep scores
+    'weights': {'focus': 0.45, 'teaching': 0.55},
+    'input_floor': 0.05,
+    'stage_thresholds': [
+        (100, 'tree'),
+        (50, 'blooming'),
+        (20, 'young'),
+        (5, 'sprout'),
+        (0, 'seed'),
+    ],
+    'condition_thresholds': [
+        (80, 'lush'),
+        (55, 'healthy'),
+        (30, 'drooping'),
+        (0, 'wilting'),
+    ],
+}
+
+
+def calculateGarden(focusMinutes, bleepScores, config=TEACH_GARDEN_CONFIG):
+    """Pure deterministic function: calculateGarden(focusMinutes, bleepScores) -> {health, stage, ...}.
+
+    No hidden state, no randomness, no clock reads. Identical inputs always yield identical output.
+    """
+    focus_min = max(0.0, float(focusMinutes or 0.0))
+    raw_scores = [max(0.0, min(100.0, float(s))) for s in (bleepScores or []) if s is not None]
+
+    if focus_min == 0.0 and not raw_scores:
+        return {
+            'health': 0,
+            'stage': 'seed',
+            'condition': 'wilting',
+            'focusMinutes': 0,
+            'bleepScores': [],
+            'avgScore': 0,
+            'sizePoints': 0.0,
+            'breakdown': 'Focus 0 min (0%) · Bleep 0% → Health 0 (seed)',
+        }
+
+    target = max(1.0, float(config['weekly_focus_target']))
+    floor_val = float(config['input_floor'])
+
+    f_raw = min(focus_min / target, 1.0)
+
+    recent_newest = list(reversed(raw_scores[-5:]))
+    if recent_newest:
+        weights = config['recency_weights'][:len(recent_newest)]
+        u_raw = sum((s / 100.0) * w for s, w in zip(recent_newest, weights)) / sum(weights)
+    else:
+        u_raw = 0.0
+
+    f_eff = max(floor_val, f_raw)
+    u_eff = max(floor_val, u_raw)
+
+    w = config['weights']
+    health_int = max(0, min(100, round(100.0 * (f_eff ** w['focus']) * (u_eff ** w['teaching']))))
+
+    # Deterministic stage from focusMinutes and bleepScores
+    size_points = round(focus_min + sum(20.0 * (s / 100.0) for s in raw_scores), 1)
+    plant_stage = 'seed'
+    for threshold, label in config['stage_thresholds']:
+        if size_points >= threshold:
+            plant_stage = label
+            break
+
+    condition = 'wilting'
+    for threshold, label in config['condition_thresholds']:
+        if health_int >= threshold:
+            condition = label
+            break
+
+    focus_pct = round(f_raw * 100)
+    avg_score = round(u_raw * 100)
+    focus_int = round(focus_min)
+    breakdown = f'Focus {focus_int} min ({focus_pct}%) · Bleep {avg_score}% → Health {health_int} ({plant_stage})'
+
+    return {
+        'health': health_int,
+        'stage': plant_stage,
+        'condition': condition,
+        'focusMinutes': focus_int,
+        'bleepScores': [round(s) for s in raw_scores],
+        'avgScore': avg_score,
+        'sizePoints': size_points,
+        'breakdown': breakdown,
+    }
+
+
+def _subject_garden_metrics(topics):
+    """Gather real StudyEvent focus minutes and Bleep check scores for a subject and run calculateGarden."""
+    focus_minutes = 0
+    bleep_scores = []
+
+    timeline = []
+    for t in topics:
+        for ev in topic_events(t):
+            timeline.append(ev)
+    timeline.sort(key=lambda ev: ev.created_at)
+
+    for ev in timeline:
+        if ev.kind == 'focus' and ev.minutes > 0:
+            focus_minutes += ev.minutes
+        elif ev.kind == 'check' and ev.score is not None:
+            bleep_scores.append(ev.score)
+
+    return calculateGarden(focus_minutes, bleep_scores)
+
+
 def record_event(user, kind, topic=None, task=None, minutes=0, score=None):
     """Save a StudyEvent and grow topic.strength from focus time and check scores."""
     if kind == 'focus' and topic is not None and minutes > 0:
@@ -35,9 +145,9 @@ def record_event(user, kind, topic=None, task=None, minutes=0, score=None):
         topic.last_reviewed = event.created_at
         if kind == 'focus' and minutes > 0:
             # Plants grow steadily with focus time logged
-            topic.strength = min(30, topic.strength + (minutes / 25.0) * 1.5)
+            topic.strength = min(14, topic.strength + (minutes / 25.0) * 0.6)
         elif kind == 'check' and score is not None:
-            topic.strength = min(30, topic.strength * (1 + score / 60))
+            topic.strength = min(14, topic.strength * (1 + score / 150))
         topic.save(update_fields=['last_reviewed', 'strength'])
     return event
 
@@ -302,34 +412,55 @@ def garden_state(user):
     """Return the student's garden state calculated from real subjects, topics, and tasks.
 
     Query budget is constant in the number of topics: subjects, topics, events,
-    one grouped overdue count, the weekly strip and the journal checks.
+    TeachAttempts, one grouped overdue count, the weekly strip and the journal checks.
     """
+    from .models import TeachAttempt
+
+    now = timezone.now()
     today = timezone.localdate()
-    subjects, total, count, best = [], 0, 0, None
+    subjects, total_health, count, best = [], 0, 0, None
 
     subject_rows = list(Subject.objects.filter(user=user).prefetch_related('topics__events'))
     overdue_map = _overdue_by_subject(user, today)
     all_topics = [t for s in subject_rows for t in s.topics.all()]
+    topic_ids = [t.id for t in all_topics]
+
+    attempts_by_topic = {}
+    if topic_ids:
+        for att in TeachAttempt.objects.filter(topic_id__in=topic_ids).order_by('created_at'):
+            attempts_by_topic.setdefault(att.topic_id, []).append(att)
 
     for s in subject_rows:
         overdue_count = overdue_map.get(s.id, 0)
         days_to_exam = (s.exam_date - today).days if s.exam_date else None
         exam_soon = days_to_exam is not None and 0 <= days_to_exam <= 7
+        subj_topics = list(s.topics.all()[:5])  # up to 5 plants fit per soil bed
+        subj_metrics = _subject_garden_metrics(list(s.topics.all()))
         topics = []
 
-        for t in s.topics.all()[:5]:  # up to 5 plants fit per soil bed
+        for t in subj_topics:
             events = topic_events(t)
             f = freshness(t, events)
             st = stage(t, events, f)
             ev_text = topic_evidence(t, events, st, f)
-            total += f
+            t_focus = sum(ev.minutes for ev in events if ev.kind == 'focus' and ev.minutes > 0)
+            t_scores = [ev.score for ev in events if ev.kind == 'check' and ev.score is not None]
+            t_calc = calculateGarden(t_focus, t_scores)
+            total_health += t_calc['health'] / 100.0
             count += 1
             item = {
                 'id': t.id,
                 'name': t.name,
                 'freshness': round(f, 3),
                 'fresh': round(f, 3),
-                'stage': st,
+                'stage': t_calc['stage'],
+                'topic_stage': st,
+                'health': t_calc['health'],
+                'sizePoints': t_calc['sizePoints'],
+                'condition': t_calc['condition'],
+                'focusMinutes': t_calc['focusMinutes'],
+                'bleepScores': t_calc['bleepScores'],
+                'breakdown': t_calc['breakdown'],
                 'evidence': ev_text,
                 'strength': round(t.strength, 2),
             }
@@ -339,11 +470,23 @@ def garden_state(user):
                 best = (p, item, s.name, overdue_count, exam_soon, days_to_exam)
 
         subjects.append({
+            'id': s.id,
             'name': s.name,
             'overdue_count': overdue_count,
             'late': overdue_count,
+            'health': subj_metrics['health'],
+            'sizePoints': subj_metrics['sizePoints'],
+            'stage': subj_metrics['stage'],
+            'condition': subj_metrics['condition'],
+            'focusMinutes': subj_metrics['focusMinutes'],
+            'bleepScores': subj_metrics['bleepScores'],
+            'breakdown': subj_metrics['breakdown'],
             'topics': topics,
         })
+
+    overall_breakdown = subjects[0]['breakdown'] if len(subjects) == 1 else (
+        f"Average Health {round((total_health / count) * 100) if count else 100} across {len(subjects)} subject(s)"
+    )
 
     nxt, why = None, 'Add a subject and a topic to plant your first seed.'
     if best:
@@ -374,7 +517,8 @@ def garden_state(user):
 
     return {
         'subjects': subjects,
-        'health': total / count if count else 1,
+        'health': total_health / count if count else 1,
+        'breakdown': overall_breakdown,
         'next': nxt,
         'why': why,
         'days_tended': days_tended,

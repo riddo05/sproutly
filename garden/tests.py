@@ -12,8 +12,10 @@ from django.utils import timezone
 from .ai import ask_bleep
 from .models import Exam, StudyEvent, Subject, Task, TeachAttempt, Topic
 from .services import (
+    calculateGarden,
     exam_readiness,
     freshness,
+    garden_state,
     last_check_score,
     priority,
     record_event,
@@ -172,7 +174,7 @@ class GardenPagesTests(TestCase):
         self.assertEqual(subj_state['overdue_count'], 1)
         self.assertIn('freshness', subj_state['topics'][0])
         self.assertIn('evidence', subj_state['topics'][0])
-        self.assertEqual(subj_state['topics'][0]['stage'], 'sprout')
+        self.assertEqual(subj_state['topics'][0]['topic_stage'], 'sprout')
         self.assertIn('Biology homework is overdue', res.context['state']['why'])
 
         # Priority formula includes +0.15 per overdue task and +0.3 if exam within 7 days
@@ -344,16 +346,16 @@ class GardenPagesTests(TestCase):
         self.assertIsNone(last_check_score(topic))
         self.assertEqual(topic_readiness(topic), 0.0)
 
-        # Recording a check event grows strength (from 3.2 -> 6.4) and sets last_check_score & topic_readiness
+        # Recording a check event grows strength (from 2.48 -> 3.47) and sets last_check_score & topic_readiness
         event = record_event(self.user, 'check', topic=topic, score=60)
         self.assertEqual(event.kind, 'check')
         topic.refresh_from_db()
-        self.assertAlmostEqual(topic.strength, 6.4, places=2)
+        self.assertAlmostEqual(topic.strength, 3.472, places=2)
         self.assertEqual(last_check_score(topic), 60)
         self.assertAlmostEqual(topic_readiness(topic), 0.60, places=2)
 
-        # Shifting all events for this topic back by 6.4 days drops freshness to ~e^-1 (~0.368)
-        StudyEvent.objects.filter(topic=topic).update(created_at=timezone.now() - timedelta(days=6.4))
+        # Shifting all events for this topic back by 3.472 days drops freshness to ~e^-1 (~0.368)
+        StudyEvent.objects.filter(topic=topic).update(created_at=timezone.now() - timedelta(days=3.472))
         self.assertAlmostEqual(freshness(topic), 0.368, places=2)
         self.assertAlmostEqual(topic_readiness(topic), 0.60 * 0.368, places=2)
 
@@ -477,8 +479,10 @@ class GardenPagesTests(TestCase):
         self.assertEqual(res.status_code, 200)
         data = res.json()
         topic_payload = data['subjects'][0]['topics'][0]
-        self.assertEqual(topic_payload['stage'], 'fruit')
+        self.assertEqual(topic_payload['topic_stage'], 'fruit')
+        self.assertIn(topic_payload['stage'], ('seed', 'sprout', 'young', 'blooming', 'tree'))
         self.assertIn('bearing fruit', topic_payload['evidence'])
+        self.assertIn('breakdown', data['subjects'][0])
         self.assertEqual(len(data['days_tended']), 7)
         self.assertTrue(any(j['kind'] == 'first_fruit' for j in data['journal']))
 
@@ -530,3 +534,27 @@ class GardenPagesTests(TestCase):
         self.assertEqual(all_time['entries'][0]['username'], 'gardener')
         self.assertEqual(all_time['entries'][0]['minutes'], 45)
         self.assertEqual(all_time['current_user_rank'], 1)
+
+    def test_calculate_garden_deterministic_and_inputs(self):
+        # 1. Identical inputs give identical output across 10 calls
+        first = calculateGarden(45, [70, 85])
+        for _ in range(10):
+            self.assertEqual(calculateGarden(45, [70, 85]), first)
+
+        # 2. Zero data gives a seed with health 0
+        zero = calculateGarden(0, [])
+        self.assertEqual(zero['stage'], 'seed')
+        self.assertEqual(zero['health'], 0)
+
+        # 3. Changing the Bleep score changes the result
+        low_score = calculateGarden(45, [30])
+        high_score = calculateGarden(45, [90])
+        self.assertNotEqual(low_score['health'], high_score['health'])
+        self.assertLess(low_score['health'], high_score['health'])
+
+        # 4. Changing focus time changes the result
+        low_focus = calculateGarden(10, [80])
+        high_focus = calculateGarden(100, [80])
+        self.assertNotEqual(low_focus['health'], high_focus['health'])
+        self.assertLess(low_focus['health'], high_focus['health'])
+        self.assertNotEqual(low_focus['stage'], high_focus['stage'])

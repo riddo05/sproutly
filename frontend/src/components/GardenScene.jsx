@@ -50,14 +50,24 @@ const PERIMETER_PROPS = [
 
 const FLOWER_SPECIES = ['tulip', 'poppy', 'lavender', 'hydrangea', 'buttercup', 'daisy', 'marigold']
 
+function stableHash(val) {
+  const s = String(val ?? 0)
+  let h = 0
+  for (let i = 0; i < s.length; i += 1) {
+    h = (h * 31 + s.charCodeAt(i)) >>> 0
+  }
+  return h
+}
+
 function resolveStageIndex(topic) {
   const s = (topic?.stage || 'seed').toLowerCase()
   const f = typeof topic?.freshness === 'number' ? topic.freshness : 0.5
   if (s === 'seed') return 0
-  if (s === 'sprout') return f > 0.55 ? 2 : 1
+  if (s === 'sprout') return 1
+  if (s === 'young') return 2
   if (s === 'leafy') return f > 0.65 ? 3 : 2
-  if (s === 'bloom') return 4
-  if (s === 'fruit') return 5
+  if (s === 'blooming' || s === 'bloom') return 4
+  if (s === 'tree' || s === 'fruit') return 5
   return Math.max(0, Math.min(5, Math.round(f * 5)))
 }
 
@@ -189,53 +199,21 @@ export default function GardenScene({
   const { topicItems, totalLate } = useMemo(() => {
     const list = []
     let late = 0
-    subjects.forEach((subj, si) => {
+    subjects.forEach((subj) => {
       late += subj.late ?? subj.overdue_count ?? 0
-      ;(subj.topics || []).forEach((topic, ti) => {
+      ;(subj.topics || []).forEach((topic) => {
+        const seed = stableHash(topic.id ?? `${subj.name}:${topic.name}`)
         list.push({
           topic,
           subjectName: subj.name,
-          species: TOPIC_SPECIES[list.length % TOPIC_SPECIES.length],
+          species: TOPIC_SPECIES[seed % TOPIC_SPECIES.length],
           slot: TOPIC_SLOTS[list.length % TOPIC_SLOTS.length],
-          phase: (list.length * 1.37 + si * 0.9 + ti * 0.5) % 12,
+          phase: (seed % 120) / 10,
         })
       })
     })
-    try {
-      const prefix = 'sproutly_nested_work_v1:'
-      const keys = userId
-        ? [`${prefix}${userId}`]
-        : Object.keys(localStorage).filter((k) => k.startsWith(prefix))
-      keys.forEach((key) => {
-        const boards = JSON.parse(localStorage.getItem(key) || '[]')
-        if (!Array.isArray(boards)) return
-        boards.forEach((subj, si) => {
-          ;(subj.chapters || []).forEach((ch, ci) => {
-            ;(ch.tasks || []).forEach((t, ti) => {
-              if (list.length >= TOPIC_SLOTS.length) return
-              list.push({
-                topic: {
-                  id: `task-${t.id}`,
-                  name: t.title,
-                  stage: t.done ? 'fruit' : 'sprout',
-                  freshness: t.done ? 1 : 0.45,
-                },
-                subjectName: `${subj.name} · ${ch.title}`,
-                species: FLOWER_SPECIES[(si + ci + ti + list.length) % FLOWER_SPECIES.length],
-                slot: TOPIC_SLOTS[list.length % TOPIC_SLOTS.length],
-                phase: (list.length * 1.15 + ti * 0.7) % 12,
-              })
-            })
-          })
-        })
-      })
-    } catch {
-      const ecoStats = getNestedWorkStats(userId)
-    return { topicItems: list.slice(0, TOPIC_SLOTS.length), totalLate: late + ecoStats.overdue }
-    }
-    const ecoStats = getNestedWorkStats(userId)
-    return { topicItems: list.slice(0, TOPIC_SLOTS.length), totalLate: late + ecoStats.overdue }
-  }, [subjects, userId, ecoTick])
+    return { topicItems: list.slice(0, TOPIC_SLOTS.length), totalLate: late }
+  }, [subjects])
 
   useEffect(() => {
     const onEco = () => setEcoTick((v) => v + 1)
@@ -588,6 +566,18 @@ export default function GardenScene({
           const s = bounce * (isHover ? 1.06 : 1)
           ctx.scale(s, s)
         }
+        if (obj.kind === 'topic') {
+          const cond = obj.topic?.condition
+          if (cond === 'wilting') {
+            ctx.rotate(0.14)
+            ctx.filter = 'saturate(0.45) brightness(0.84)'
+          } else if (cond === 'drooping') {
+            ctx.rotate(0.06)
+            ctx.filter = 'saturate(0.75) brightness(0.94)'
+          } else if (cond === 'lush') {
+            ctx.filter = 'saturate(1.12) brightness(1.04)'
+          }
+        }
         ctx.imageSmoothingEnabled = false
         ctx.drawImage(
           p.img,
@@ -600,6 +590,7 @@ export default function GardenScene({
           cellW,
           cellH,
         )
+        ctx.filter = 'none'
         ctx.restore()
 
         if (obj.kind === 'topic') {
@@ -804,6 +795,27 @@ export default function GardenScene({
           )}
         </button>
       </div>
+
+      {/* Temporary debug panel showing raw inputs the garden receives */}
+      <details style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, border: '1px dashed #b7ceb9', background: '#f8fbf8', fontSize: 12 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#1f6b43' }}>
+          Garden Debug Inputs ({topicItems.length} plant{topicItems.length === 1 ? '' : 's'})
+        </summary>
+        {topicItems.length ? (
+          <ul style={{ margin: '8px 0 0', paddingLeft: 16, display: 'grid', gap: 4 }}>
+            {topicItems.map(({ topic, subjectName }) => (
+              <li key={topic.id} style={{ color: '#1e293b' }}>
+                <strong>{topic.name}</strong> ({subjectName}): focusMinutes=<code>{topic.focusMinutes ?? 0}</code>,
+                bleepScores=<code>[{Array.isArray(topic.bleepScores) ? topic.bleepScores.join(', ') : ''}]</code>,
+                health=<code>{topic.health ?? 0}</code>, stage=<code>{topic.stage ?? 'seed'}</code>,
+                fresh=<code>{Math.round((topic.freshness ?? 0) * 100)}%</code>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p style={{ margin: '6px 0 0', color: '#475569' }}>No topics yet.</p>
+        )}
+      </details>
     </figure>
   )
 }

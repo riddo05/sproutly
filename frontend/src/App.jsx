@@ -13,13 +13,159 @@ const ALL_ROUTES = [
   { id: 'progress', path: '/progress', label: 'Progress' },
   { id: 'subjects', path: '/subjects', label: 'Subjects' },
   { id: 'work', path: '/work', label: 'My work' },
+  { id: 'ranking', path: '/ranking', label: 'Ranking' },
   { id: 'settings', path: '/settings', label: 'Settings' },
 ]
 
-const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work']
+const PRIMARY_NAV_IDS = ['today', 'garden', 'focus', 'teach', 'work', 'ranking']
 
 const PATH_TO_VIEW = Object.fromEntries(ALL_ROUTES.map((item) => [item.path, item.id]))
 const VIEW_TO_PATH = Object.fromEntries(ALL_ROUTES.map((item) => [item.id, item.path]))
+
+function TopicPicker({ topics, value, onChange, buttonId = 'topic-picker-btn' }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const wrapRef = useRef(null)
+  const searchRef = useRef(null)
+
+  const selected = topics.find((t) => String(t.id) === String(value)) || topics[0] || null
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? topics.filter((t) =>
+        `${t.name} ${t.subject_name} ${t.keywords || ''}`.toLowerCase().includes(q)
+      )
+    : topics
+
+  useEffect(() => {
+    if (!open) return
+    searchRef.current?.focus()
+    function handleOutside(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [open])
+
+  const dotFor = (fresh) => (fresh > 0.6 ? '#1f7a49' : fresh > 0.3 ? '#b57900' : '#b42318')
+
+  return (
+    <div className="topic-picker" ref={wrapRef}>
+      <button
+        type="button"
+        id={buttonId}
+        className="topic-picker-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {selected ? (
+          <span className="topic-picker-main">
+            <span className="topic-dot" style={{ background: dotFor(selected.freshness ?? 0) }} />
+            <span style={{ minWidth: 0 }}>
+              <span className="topic-picker-title" style={{ display: 'block' }}>{selected.name}</span>
+              <span className="topic-picker-sub" style={{ display: 'block' }}>
+                {selected.subject_name} · {selected.stage}
+              </span>
+            </span>
+          </span>
+        ) : (
+          <span className="topic-picker-sub">Select a topic</span>
+        )}
+        <span className="topic-picker-right">
+          {selected && (
+            <span className="status-badge tabular">
+              {Math.round((selected.freshness ?? 0) * 100)}%
+            </span>
+          )}
+          <span aria-hidden="true" style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+            {open ? '▲' : '▼'}
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="topic-picker-menu" role="listbox" aria-label="Choose a topic">
+          <div className="topic-search-wrap">
+            <span className="topic-search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </span>
+            <input
+              ref={searchRef}
+              type="text"
+              className="topic-search-input"
+              placeholder="Search topic, subject, or keyword..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="topic-search-clear"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {filtered.length ? (
+            <ul className="topic-picker-list">
+              {filtered.map((t) => {
+                const isSelected = selected && String(t.id) === String(selected.id)
+                const pct = Math.round((t.freshness ?? 0) * 100)
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`topic-picker-option ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        onChange(String(t.id))
+                        setOpen(false)
+                        setQuery('')
+                      }}
+                    >
+                      <span className="topic-picker-main">
+                        <span className="topic-dot" style={{ background: dotFor(t.freshness ?? 0) }} />
+                        <span>
+                          <span className="topic-picker-title" style={{ display: 'block', fontSize: '0.88rem' }}>
+                            {t.name}
+                          </span>
+                          <span className="topic-picker-sub" style={{ display: 'block' }}>
+                            {t.subject_name} · {t.stage}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="status-badge tabular">{pct}%</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="record-meta" style={{ padding: '0.5rem 0.6rem' }}>
+              No matching topics found.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function getViewFromLocation() {
   const raw = window.location.pathname.replace(/\/+$/, '') || '/'
@@ -739,6 +885,9 @@ export default function App() {
   const [subjectsData, setSubjectsData] = useState({ subjects: [], topics: [] })
   const [tasks, setTasks] = useState([])
   const [progressData, setProgressData] = useState(null)
+  const [rankingPeriod, setRankingPeriod] = useState('weekly')
+  const [rankingData, setRankingData] = useState(null)
+  const [rankingLoading, setRankingLoading] = useState(false)
 
   const [selectedTopicId, setSelectedTopicId] = useState('')
   const [twoMinCheck, setTwoMinCheck] = useState(false)
@@ -758,6 +907,14 @@ export default function App() {
   const [timerSeconds, setTimerSeconds] = useState(0)
   const [timerRunning, setTimerRunning] = useState(false)
   const [pausedByTab, setPausedByTab] = useState(false)
+  const [autoPauseOnTabLeave, setAutoPauseOnTabLeave] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('sproutly_auto_pause_tab')
+      return saved === null ? true : saved === 'true'
+    } catch {
+      return true
+    }
+  })
   const [timerStatus, setTimerStatus] = useState('Pauses automatically when you switch tabs.')
 
   const [teachText, setTeachText] = useState('')
@@ -899,6 +1056,18 @@ export default function App() {
     }
   }, [])
 
+  const loadRanking = useCallback(async (period = rankingPeriod) => {
+    setRankingLoading(true)
+    try {
+      const rank = await api.ranking(period)
+      setRankingData(rank)
+    } catch (err) {
+      showFlash(err.message, 'error')
+    } finally {
+      setRankingLoading(false)
+    }
+  }, [rankingPeriod, showFlash])
+
   const loadAllData = useCallback(async () => {
     const boot = await api.bootstrap()
     applyBootstrap(boot)
@@ -908,7 +1077,8 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [applyBootstrap, user?.id])
+    api.ranking(rankingPeriod).then(setRankingData).catch(() => {})
+  }, [applyBootstrap, user?.id, rankingPeriod])
 
   useEffect(() => {
     let mounted = true
@@ -949,7 +1119,16 @@ export default function App() {
   }, [timerRunning])
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem('sproutly_auto_pause_tab', String(autoPauseOnTabLeave))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [autoPauseOnTabLeave])
+
+  useEffect(() => {
     function onVisibility() {
+      if (!autoPauseOnTabLeave) return
       if (document.hidden && timerRunning) {
         setPausedByTab(true)
         setTimerRunning(false)
@@ -962,7 +1141,7 @@ export default function App() {
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [timerRunning, pausedByTab])
+  }, [timerRunning, pausedByTab, autoPauseOnTabLeave])
 
   function openInspectTopic(topicId) {
     const subs = dashboard?.garden?.subjects || []
@@ -981,6 +1160,15 @@ export default function App() {
     setTwoMinCheck(isCheck)
     setTeachResult(null)
     navigate('teach')
+  }
+
+  function openFocusForTopic(topicId) {
+    setSelectedTopicId(String(topicId))
+    setTimerRunning(false)
+    setPausedByTab(false)
+    setTimerSeconds(0)
+    setTimerStatus('Pauses automatically when you switch tabs.')
+    navigate('focus')
   }
 
   async function handleAuthSubmit(e) {
@@ -1020,6 +1208,7 @@ export default function App() {
       setSubjectsData({ subjects: [], topics: [] })
       setTasks([])
       setProgressData(null)
+      setRankingData(null)
       setFlash(null)
       navigate('today')
     } catch (err) {
@@ -1654,6 +1843,12 @@ export default function App() {
                           </div>
                         )}
 
+                        {dashboard?.garden?.breakdown && (
+                          <div className="notice" role="status">
+                            <span>{dashboard.garden.breakdown}</span>
+                          </div>
+                        )}
+
                         {highlightNext && dashboard?.garden?.why && (
                           <div className="notice" role="status">
                             <span>{dashboard.garden.why}</span>
@@ -1664,11 +1859,17 @@ export default function App() {
                           <div className="panel stack-sm" role="region" aria-label="Plant inspect">
                             <div className="panel-head">
                               <div>
-                                <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
+                                <p className="record-meta">
+                                  {inspectedTopic.subjectName} · {inspectedTopic.stage}
+                                  {inspectedTopic.condition ? ` (${inspectedTopic.condition})` : ''}
+                                </p>
                                 <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
                               </div>
                               <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
                             </div>
+                            {inspectedTopic.breakdown && (
+                              <p className="record-meta" style={{ fontWeight: 600 }}>{inspectedTopic.breakdown}</p>
+                            )}
                             <p className="record-meta">{inspectedTopic.evidence}</p>
                             <div className="action-row">
                               <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
@@ -1791,15 +1992,26 @@ export default function App() {
                     pure={true}
                     onPlant={(id) => String(id).startsWith('task-') ? navigate('work') : openInspectTopic(id)}
                   />
+                  {dashboard?.garden?.breakdown && (
+                    <div className="notice" role="status">
+                      <span>{dashboard.garden.breakdown}</span>
+                    </div>
+                  )}
                   {inspectedTopic && (
                     <div className="panel stack-sm" role="region" aria-label="Plant inspect">
                       <div className="panel-head">
                         <div>
-                          <p className="record-meta">{inspectedTopic.subjectName} · {inspectedTopic.stage}</p>
+                          <p className="record-meta">
+                            {inspectedTopic.subjectName} · {inspectedTopic.stage}
+                            {inspectedTopic.condition ? ` (${inspectedTopic.condition})` : ''}
+                          </p>
                           <h3 className="panel-title">{inspectedTopic.name} ({Math.round((inspectedTopic.freshness ?? 0) * 100)}% fresh)</h3>
                         </div>
                         <button type="button" className="btn-secondary btn-sm" onClick={() => setInspectedTopic(null)}>Close</button>
                       </div>
+                      {inspectedTopic.breakdown && (
+                        <p className="record-meta" style={{ fontWeight: 600 }}>{inspectedTopic.breakdown}</p>
+                      )}
                       <p className="record-meta">{inspectedTopic.evidence}</p>
                       <div className="action-row">
                         <button type="button" className="btn-primary btn-sm" onClick={() => { const id = inspectedTopic.id; setInspectedTopic(null); openTeachForTopic(id, true) }}>
@@ -1820,7 +2032,9 @@ export default function App() {
                     <div>
                       <h1 className="page-title">Focus timer</h1>
                       <p className="page-lead">
-                        Auto-pauses when you leave this tab.
+                        {autoPauseOnTabLeave
+                          ? 'Auto-pauses when you leave this tab.'
+                          : 'Keeps running even if you switch tabs.'}
                       </p>
                     </div>
                   </div>
@@ -1829,24 +2043,37 @@ export default function App() {
                     <section className="panel stack-md" aria-label="Focus session controls">
                       <div className="field">
                         <label htmlFor="focus-topic">Topic</label>
-                        <select
-                          id="focus-topic"
-                          className="form-control"
+                        <TopicPicker
+                          topics={subjectsData.topics}
                           value={selectedTopicId}
-                          onChange={(e) => setSelectedTopicId(e.target.value)}
-                        >
-                          {subjectsData.topics.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.subject_name} — {t.name}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setSelectedTopicId}
+                          buttonId="focus-topic"
+                        />
                       </div>
 
                       <div className="timer-face" data-running={timerRunning ? 'true' : 'false'} aria-live="off">
                         <p className="timer-clock">{formatClock(timerSeconds)}</p>
                         <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>
                       </div>
+
+                      <label className="checkbox-row" style={{ justifyContent: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={autoPauseOnTabLeave}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                            setAutoPauseOnTabLeave(next)
+                            if (!timerRunning) {
+                              setTimerStatus(
+                                next
+                                  ? 'Pauses automatically when you switch tabs.'
+                                  : 'Timer will keep running if you switch tabs.'
+                              )
+                            }
+                          }}
+                        />
+                        <span className="record-meta">Auto-pause when leaving this tab</span>
+                      </label>
 
                       <div className="action-row" style={{ justifyContent: 'center' }}>
                         <button
@@ -1898,18 +2125,15 @@ export default function App() {
                       <form className="panel form-stack" onSubmit={handleTeachSubmit}>
                         <div className="field">
                           <label htmlFor="teach-topic">Topic</label>
-                          <select
-                            id="teach-topic"
-                            className="form-control"
+                          <TopicPicker
+                            topics={subjectsData.topics}
                             value={selectedTopicId}
-                            onChange={(e) => setSelectedTopicId(e.target.value)}
-                          >
-                            {subjectsData.topics.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.subject_name} — {t.name}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(id) => {
+                              setSelectedTopicId(id)
+                              setTeachResult(null)
+                            }}
+                            buttonId="teach-topic"
+                          />
                         </div>
 
                         <div className="field">
@@ -2293,8 +2517,73 @@ export default function App() {
                     seedSubjects={dashboard?.garden?.subjects || []}
                     todayItems={dashboard?.today_items || []}
                     onTeachTopic={(topicId) => openTeachForTopic(topicId)}
-                    onFocusTopic={(topicId) => { setFocusTopicId(String(topicId)); navigate('focus') }}
+                    onFocusTopic={(topicId) => openFocusForTopic(topicId)}
                   />
+                </div>
+              )}
+
+              {view === 'ranking' && (
+                <div style={{ maxWidth: '720px', margin: '0 auto', width: '100%' }} className="stack-md">
+                  <div className="page-header spread-row">
+                    <div>
+                      <h1 className="page-title">Student Focus Ranking</h1>
+                      <p className="page-lead">
+                        Ranked by total focus time logged
+                        {rankingData?.current_user_rank ? ` · You are #${rankingData.current_user_rank}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="ranking-tabs" role="tablist" aria-label="Ranking period">
+                      {[
+                        { id: 'daily', label: 'Daily' },
+                        { id: 'weekly', label: 'Weekly' },
+                        { id: 'all_time', label: 'All time' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={rankingPeriod === tab.id}
+                          className={`ranking-tab ${rankingPeriod === tab.id ? 'active' : ''}`}
+                          onClick={() => {
+                            setRankingPeriod(tab.id)
+                            loadRanking(tab.id)
+                          }}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="panel stack-sm">
+                    {rankingLoading && !rankingData?.entries?.length ? (
+                      <p className="record-meta">Loading ranking…</p>
+                    ) : rankingData?.entries?.length ? (
+                      <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                        {rankingData.entries.map((entry) => (
+                          <li
+                            key={entry.username}
+                            className={`ranking-row ${entry.is_current_user ? 'me' : ''}`}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                              <span className="ranking-rank">{entry.rank}</span>
+                              <div style={{ minWidth: 0 }}>
+                                <p className="record-title" style={{ margin: 0 }}>
+                                  {entry.display_name}
+                                  {entry.is_current_user ? ' (You)' : ''}
+                                </p>
+                                <p className="record-meta" style={{ margin: 0 }}>@{entry.username}</p>
+                              </div>
+                            </div>
+                            <span className="status-badge healthy tabular">{entry.minutes} min</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="record-meta">No focus time logged yet for this period.</p>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -2497,6 +2786,7 @@ export default function App() {
                 <li><a href="/progress" onClick={(e) => handleNavClick(e, 'progress')}>Progress</a></li>
                 <li><a href="/subjects" onClick={(e) => handleNavClick(e, 'subjects')}>Subjects</a></li>
                 <li><a href="/work" onClick={(e) => handleNavClick(e, 'work')}>My work</a></li>
+                <li><a href="/ranking" onClick={(e) => handleNavClick(e, 'ranking')}>Ranking</a></li>
                 <li><a href="/settings" onClick={(e) => handleNavClick(e, 'settings')}>Settings</a></li>
               </ul>
             </nav>
@@ -2764,7 +3054,7 @@ export default function App() {
         tasks={tasks}
         onNavigate={(target) => navigate(target)}
         onTeachTopic={(topicId) => openTeachForTopic(topicId)}
-                    onFocusTopic={(topicId) => { setFocusTopicId(String(topicId)); navigate('focus') }}
+                    onFocusTopic={(topicId) => openFocusForTopic(topicId)}
       />
     </div>
   )
