@@ -7512,3 +7512,88 @@ button[title*="Delete" i]:active {
     height: 17px !important;
   }
 }
+
+
+/* === React Native-like standalone app polish (v67) === */
+html, body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button, a, .mobile-nav-anchor {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+input, textarea, select {
+  user-select: text;
+}
+@media (display-mode: standalone) {
+  .site-header,
+  header {
+    padding-top: env(safe-area-inset-top, 0px) !important;
+  }
+  .mobile-navigation {
+    padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
+/* === Clean rounded TopicPicker card UI (v68) === */
+.topic-picker-trigger {
+  border-radius: 16px !important;
+  background: #f5f5f7 !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0.72rem 0.9rem !important;
+  gap: 0.65rem !important;
+  width: 100% !important;
+  pointer-events: auto !important;
+}
+.topic-picker-main {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+.topic-picker-title {
+  font-size: 0.96rem !important;
+  font-weight: 650 !important;
+  color: #111111 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.topic-picker-sub {
+  font-size: 0.78rem !important;
+  color: #6b7280 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  margin-top: 0.1rem !important;
+}
+.topic-picker-right {
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.45rem !important;
+}
+.topic-picker-right .status-badge {
+  border: none !important;
+  background: #e8e9ec !important;
+  color: #18181b !important;
+  font-size: 0.75rem !important;
+  font-weight: 650 !important;
+  padding: 0.22rem 0.52rem !important;
+  border-radius: 999px !important;
+}
+html[data-theme="dark"] .topic-picker-trigger {
+  background: #1c1c1e !important;
+}
+html[data-theme="dark"] .topic-picker-title {
+  color: #f4f4f5 !important;
+}
+html[data-theme="dark"] .topic-picker-sub {
+  color: #a1a1aa !important;
+}
+html[data-theme="dark"] .topic-picker-right .status-badge {
+  background: #2c2c2e !important;
+  color: #f4f4f5 !important;
+}

@@ -189,8 +189,18 @@ const PAGE_TOURS = {
   garden: [
     {
       selector: '.garden-figure, .scene, canvas',
-      title: 'Your living garden',
-      body: 'Each topic in My work plants one seed. Completing or teaching its tasks splits 100% growth equally to raise it from seed to full tree.',
+      title: '1. Your living garden',
+      body: 'Each topic you add in My work plants one seed. Completing or teaching its tasks splits 100% growth equally from seed to full tree.',
+    },
+    {
+      selector: 'button[aria-label*="Zoom" i], .zoom-controls, .garden-figure, canvas',
+      title: '2. Zoom & explore',
+      body: 'Use the + and − buttons on the right to zoom in on your beds and inspect individual plants up close.',
+    },
+    {
+      selector: '.garden-figure, .scene, canvas',
+      title: '3. Tap any plant',
+      body: 'Tap any seed, sprout, or tree to check its recall freshness and tasks taught, then jump straight into Teach Bleep or Focus.',
     },
   ],
   focus: [

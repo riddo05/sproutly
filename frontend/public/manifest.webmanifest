@@ -1,0 +1,63 @@
+{
+  "name": "Sproutly \u2014 Living Study Garden",
+  "short_name": "Sproutly",
+  "description": "Plan subjects, run distraction-free focus timers, teach topics back to Bleep, and grow your living study garden.",
+  "id": "/today",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#097739",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today",
+      "short_name": "Today",
+      "url": "/today"
+    },
+    {
+      "name": "Garden",
+      "short_name": "Garden",
+      "url": "/garden"
+    },
+    {
+      "name": "Focus timer",
+      "short_name": "Focus",
+      "url": "/focus"
+    },
+    {
+      "name": "Teach Bleep",
+      "short_name": "Teach",
+      "url": "/teach"
+    },
+    {
+      "name": "My work",
+      "short_name": "Work",
+      "url": "/work"
+    }
+  ]
+}

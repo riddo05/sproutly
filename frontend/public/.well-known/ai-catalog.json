@@ -1,0 +1,23 @@
+{
+  "name": "Sproutly",
+  "description": "Study planner and living memory garden with focus timers, teach-back grading, and task tracking.",
+  "url": "https://sprtly.vercel.app/",
+  "version": "1.0.0",
+  "resources": [
+    {
+      "name": "Landing page",
+      "url": "https://sprtly.vercel.app/welcome/",
+      "type": "webpage"
+    },
+    {
+      "name": "Web app",
+      "url": "https://sprtly.vercel.app/today",
+      "type": "application"
+    },
+    {
+      "name": "Sitemap",
+      "url": "https://sprtly.vercel.app/sitemap.xml",
+      "type": "sitemap"
+    }
+  ]
+}
