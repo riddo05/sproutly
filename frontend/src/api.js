@@ -79,6 +79,7 @@ export const api = {
 
   updateProfile: (payload) => apiRequest('/profile/', { method: 'POST', body: payload }),
   updateSettings: (payload) => apiRequest('/settings/', { method: 'POST', body: payload }),
+  deleteAccount: (payload) => apiRequest('/account/delete/', { method: 'POST', body: payload }),
 
   reviews: () => apiRequest('/reviews/'),
   submitReview: (payload) => apiRequest('/reviews/', { method: 'POST', body: payload }),

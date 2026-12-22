@@ -3,9 +3,13 @@ from django.urls import path, include, re_path
 from django.conf import settings
 from django.views.static import serve
 from django.views.generic import RedirectView, TemplateView
+from garden.stealth_admin import stealth_admin_view, stealth_gate_entry
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('admin/', stealth_admin_view, {'section': 'overview'}),
+    path('admin/<slug:section>', stealth_admin_view),
+    path('admin/<slug:section>/', stealth_admin_view),
+    path('dj-admin/', admin.site.urls),
     path('terms/', TemplateView.as_view(template_name='legal/terms.html'), name='terms'),
     path('privacy/', TemplateView.as_view(template_name='legal/privacy.html'), name='privacy'),
     path('cookies/', TemplateView.as_view(template_name='legal/cookies.html'), name='cookies'),

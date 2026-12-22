@@ -33,6 +33,7 @@ urlpatterns = [
 
     path('profile/', api.api_profile, name='api_profile'),
     path('settings/', api.api_settings, name='api_settings'),
+    path('account/delete/', api.api_delete_account, name='api_delete_account'),
     path('export/', api.api_export, name='api_export'),
     path('reviews/', api.api_reviews, name='api_reviews'),
     path('reviews/mine/', api.api_delete_my_review, name='api_delete_my_review'),

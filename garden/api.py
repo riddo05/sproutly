@@ -79,6 +79,7 @@ def _serialize_user(user):
             'daily_study_goal_minutes': profile.daily_study_goal_minutes,
             'location': profile.location,
             'avatar_url': profile.avatar_url,
+            'gender': profile.gender,
         },
         'settings': {
             'theme': settings_obj.theme,
@@ -353,6 +354,15 @@ def api_register(request):
         return JsonResponse({'error': ' '.join(_form_errors(form)), 'errors': form.errors}, status=400)
 
     user = form.save()
+    profile_obj, _ = Profile.objects.get_or_create(user=user)
+    g = str(data.get('gender') or '').strip()[:32]
+    av = str(data.get('avatar_url') or '').strip()
+    if g:
+        profile_obj.gender = g
+    if av and (av.startswith('data:image/') or av.startswith('https://') or av.startswith('http://')):
+        profile_obj.avatar_url = av[:200000]
+    if g or av:
+        profile_obj.save()
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     return JsonResponse({'authenticated': True, 'user': _serialize_user(user)}, status=201)
 
@@ -693,6 +703,13 @@ def api_profile(request):
         if not form.is_valid():
             return JsonResponse({'error': ' '.join(_form_errors(form))}, status=400)
         form.save()
+        if 'gender' in data:
+            profile_obj.gender = str(data.get('gender') or '').strip()[:32]
+        if 'avatar_url' in data:
+            av = str(data.get('avatar_url') or '').strip()
+            if av == '' or av.startswith('data:image/') or av.startswith('https://') or av.startswith('http://'):
+                profile_obj.avatar_url = av[:200000]
+        profile_obj.save()
     return JsonResponse({'user': _serialize_user(request.user)})
 
 
@@ -1117,3 +1134,102 @@ def api_task_detail(request, pk):
             task.topic = None
     task.save()
     return JsonResponse({'ok': True, 'tasks': _serialize_tasks(request.user), 'garden': garden_state(request.user)})
+
+
+@require_http_methods(['POST', 'DELETE'])
+def api_delete_account(request):
+    unauth = _require_auth(request)
+    if unauth:
+        return unauth
+    data = _json_body(request)
+    confirm = str(data.get('confirm') or '').strip()
+    if confirm != 'DELETE':
+        return JsonResponse({'error': 'Type DELETE to confirm account deletion.'}, status=400)
+    user = request.user
+    if user.has_usable_password():
+        password = str(data.get('password') or '')
+        if not password or not user.check_password(password):
+            return JsonResponse({'error': 'Incorrect password. Please try again.'}, status=400)
+    from django.contrib.auth import logout as auth_logout
+    from django.contrib.sessions.models import Session
+    from django.db import transaction
+    uid = str(user.pk)
+    with transaction.atomic():
+        # Explicitly wipe every user record (safe even if FK cascade pragma is off in libsql/SQLite)
+        StudyEvent.objects.filter(user=user).delete()
+        TeachAttempt.objects.filter(topic__subject__user=user).delete()
+        Task.objects.filter(user=user).delete()
+        Task.objects.filter(subject__user=user).delete()
+        Task.objects.filter(topic__subject__user=user).delete()
+        Topic.objects.filter(subject__user=user).delete()
+        Exam.objects.filter(user=user).delete()
+        Subject.objects.filter(user=user).delete()
+        Review.objects.filter(user=user).delete()
+        try:
+            from allauth.socialaccount.models import SocialAccount
+            SocialAccount.objects.filter(user=user).delete()
+        except Exception:
+            pass
+        try:
+            from allauth.account.models import EmailAddress
+            EmailAddress.objects.filter(user=user).delete()
+        except Exception:
+            pass
+        # Purge all active sessions belonging to this user
+        for sess in Session.objects.all():
+            try:
+                if str(sess.get_decoded().get('_auth_user_id')) == uid:
+                    sess.delete()
+            except Exception:
+                pass
+        auth_logout(request)
+        user.delete()
+    return JsonResponse({'ok': True, 'deleted': True})
+
+
+def _seed_starter_tutorial_item(user):
+    from datetime import timedelta
+    if Subject.objects.filter(user=user).exists():
+        return
+    today = timezone.localdate()
+    subj = Subject.objects.create(
+        user=user,
+        name='Getting Started',
+        exam_date=today + timedelta(days=7),
+        target_grade=90.0,
+    )
+    topic = Topic.objects.create(
+        subject=subj,
+        name='How Sproutly Works',
+        keywords='subject, topic, task, teach, bleep, garden, focus',
+    )
+    Task.objects.create(
+        user=user,
+        subject=subj,
+        topic=topic,
+        title='Try teaching this topic to Bleep',
+        due_date=today + timedelta(days=1),
+        done=False,
+    )
+
+
+def _on_new_user_seed(sender, instance, created, **kwargs):
+    if not created:
+        return
+    try:
+        _seed_starter_tutorial_item(instance)
+    except Exception:
+        pass
+
+
+try:
+    from django.contrib.auth import get_user_model
+    from django.db.models.signals import post_save
+    post_save.connect(
+        _on_new_user_seed,
+        sender=get_user_model(),
+        dispatch_uid='sproutly_seed_starter_tutorial',
+        weak=False,
+    )
+except Exception:
+    pass

@@ -21,7 +21,8 @@ class Profile(models.Model):
         default=120,
         help_text="Daily study target in minutes",
     )
-    avatar_url = models.URLField(max_length=500, blank=True)
+    avatar_url = models.TextField(blank=True)
+    gender = models.CharField(max_length=32, blank=True)
     location = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

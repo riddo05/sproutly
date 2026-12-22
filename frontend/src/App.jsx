@@ -2,6 +2,7 @@ import { startBackgroundSync } from './sync'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import GardenScene from './components/GardenScene'
+import PhotoCropperModal from './components/PhotoCropperModal'
 import BleepAssistant from './components/BleepAssistant'
 import NestedWorkTree from './components/NestedWorkTree'
 import { ECOSYSTEM_EVENT } from './ecosystem'
@@ -15,6 +16,7 @@ const ALL_ROUTES = [
   { id: 'subjects', path: '/subjects', label: 'Subjects' },
   { id: 'work', path: '/work', label: 'My work' },
   { id: 'ranking', path: '/ranking', label: 'Ranking' },
+  { id: 'notifications', path: '/notifications', label: 'Notifications' },
   { id: 'settings', path: '/settings', label: 'Settings' },
 ]
 
@@ -66,7 +68,13 @@ function TopicPicker({ topics, value, onChange, buttonId = 'topic-picker-btn' })
         className="topic-picker-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+            onNavigate('notifications')
+            return
+          }
+          setOpen((o) => !o)
+        }}
       >
         {selected ? (
           <span className="topic-picker-main">
@@ -180,66 +188,91 @@ const TUTORIAL_KEY_PREFIX = 'sproutly_tutorial_seen_v1:'
 const PAGE_TOURS = {
   garden: [
     {
-      selector: '.garden-figure, .scene',
+      selector: '.garden-figure, .scene, canvas',
       title: 'Your living garden',
-      body: 'Every topic grows from seed to mature tree, bush, or flower based on recall freshness and study consistency.',
-    },
-    {
-      selector: 'button[aria-label*="timelapse"]',
-      title: 'Growth timelapse',
-      body: 'Tap Timelapse anytime to watch your entire meadow grow organically from seed to full bloom.',
+      body: 'Each topic in My work plants one seed. Completing or teaching its tasks splits 100% growth equally to raise it from seed to full tree.',
     },
   ],
   focus: [
     {
-      selector: 'main h1, .page-title',
-      title: 'Focus sessions',
-      body: 'Pick a topic and run a distraction-free timer. Finishing a session waters that topic in your garden.',
+      selector: '.topic-select-trigger, .topic-picker, #main-content[data-view="focus"] select, .timer-face',
+      title: '1. Choose a topic',
+      body: 'Select the subject topic you are about to study so your focus minutes count toward the right plant.',
+    },
+    {
+      selector: '.timer-face',
+      title: '2. Run the focus timer',
+      body: 'Track your session down to the millisecond. It auto-pauses if you switch tabs so your focus score stays honest.',
+    },
+    {
+      selector: 'text:Start, text:Stop and teach, .btn-primary',
+      title: '3. Stop & teach check',
+      body: 'Tap Start to begin, and when you finish, hit Stop and teach check to explain what you learned to Bleep.',
     },
   ],
   teach: [
     {
-      selector: 'main h1, .page-title',
-      title: 'Teach Bleep',
-      body: 'Explain a topic in your own words. Bleep grades your understanding and boosts recall freshness.',
+      selector: '.topic-select-trigger, [aria-haspopup="listbox"], text:seed, text:sprout, text:blooming, text:tree, text:fruit, main button',
+      title: '1. Pick a topic or task',
+      body: 'Choose the exact topic or task you studied so Bleep knows what concepts to grade you on.',
+    },
+    {
+      selector: 'textarea, input[type="text"]',
+      title: '2. Explain in your own words',
+      body: 'Teach Bleep like you are explaining the idea to a friend — simple, clear sentences beat memorized definitions.',
+    },
+    {
+      selector: 'text:Send, text:Check, text:Submit, button[type="submit"], main h1',
+      title: '3. Auto-check & grow',
+      body: 'Scoring 50% or higher automatically checks off the task in My work and grows that topic’s tree in your Garden.',
     },
   ],
   work: [
     {
-      selector: '.nwt-search',
-      title: 'Instant search',
-      body: 'Filter across every subject, chapter, task, note, and due review item in real time.',
+      selector: 'text:add subject, text:add topic, main h2',
+      title: '1. Create a subject column',
+      body: 'Tap + Add subject to start a column for each course, project, or exam (e.g., Biology or Data Structures).',
     },
     {
-      selector: '.nwt-left',
-      title: 'Nested work tree',
-      body: 'Your subjects, chapters, and tasks stay cleanly nested here. Tick boxes to mark items done or edit inline.',
+      selector: 'text:add topic, text:binary search, text:data structures, main h2',
+      title: '2. Add a topic / chapter',
+      body: 'Inside any subject column, tap + Add topic. Every topic you add plants one single seed in your Garden.',
     },
     {
-      selector: '.nwt-right',
-      title: 'Quick Add panel',
-      body: 'Switch between Subject, Chapter, and Task to add new items without leaving the page.',
+      selector: 'input[placeholder*="task" i], text:add task, text:add a task, input[type="checkbox"]',
+      title: '3. Break it into tasks',
+      body: 'Add bite-sized tasks under each topic (like “pg 23–39” or “Solve 3 problems”). Each task holds an equal share of the seed’s 100% growth.',
+    },
+    {
+      selector: 'text:teach, button[aria-label*="Teach" i]',
+      title: '4. Teach Bleep to grow it',
+      body: 'Tap Teach next to any topic or task when you finish studying. Pass with 50%+ and the task auto-checks and grows your tree.',
     },
   ],
   progress: [
     {
       selector: 'main h1, .page-title',
       title: 'Recall progress',
-      body: 'Track your focus minutes, mastery trends, and recall health across every subject over time.',
+      body: 'Track your weekly focus minutes, mastery trends, and recall health across every subject.',
     },
   ],
   subjects: [
     {
-      selector: 'main h1, .page-title',
-      title: 'Subjects & topics',
-      body: 'Create, rename, or delete subjects and topics to keep your study garden organized.',
+      selector: '.subj-work-btn, .subj-top',
+      title: 'Subjects overview',
+      body: 'Review every subject, exam date, and topic progress bar in one place. Tap My work to add new topics or tasks.',
+    },
+    {
+      selector: '.subj-topic-actions, .subj-card',
+      title: 'Quick actions',
+      body: 'Tap Teach to quiz yourself with Bleep, or use the pencil and trash icons to rename or delete items.',
     },
   ],
   settings: [
     {
-      selector: 'main h1, .page-title',
+      selector: '.theme-toggle-card, input[type="search"], main h1',
       title: 'Account & preferences',
-      body: 'Update your study goals, notifications, export data, or customize your Sproutly experience.',
+      body: 'Search settings, switch Light/Dark mode, update your profile photo or gender, and manage your account.',
     },
   ],
 }
@@ -329,6 +362,23 @@ const TUTORIAL_STEPS = [
 ]
 
 function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
+  useEffect(() => {
+    return () => {
+      const resetAll = () => {
+        window.scrollTo(0, 0)
+        document.documentElement.scrollTop = 0
+        document.body.scrollTop = 0
+        document.querySelectorAll('*').forEach((el) => {
+          if (el.scrollTop > 0) el.scrollTop = 0
+        })
+      }
+      resetAll()
+      requestAnimationFrame(resetAll)
+      setTimeout(resetAll, 60)
+      setTimeout(resetAll, 220)
+    }
+  }, []) // RESET_SCROLL_ON_TOUR_EXIT
+
   const [rect, setRect] = useState(null)
   const [pulseKey, setPulseKey] = useState(0)
   const activeStep = steps[stepIndex]
@@ -338,8 +388,45 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
     let rafId = null
     const timers = []
 
+    function isVis(node) {
+      if (!node) return false
+      const nr = node.getBoundingClientRect()
+      const ncs = window.getComputedStyle(node)
+      return nr.width > 0 && nr.height > 0 && ncs.display !== 'none' && ncs.visibility !== 'hidden'
+    }
+
+    function isTourVis(node) {
+      if (!node) return false
+      const nr = node.getBoundingClientRect()
+      const ncs = window.getComputedStyle(node)
+      return nr.width > 0 && nr.height > 0 && ncs.display !== 'none' && ncs.visibility !== 'hidden'
+    }
+
+    function findVisible(sel) {
+      if (!sel) return null
+      const parts = sel.split(',').map((s) => s.trim()).filter(Boolean)
+      for (const part of parts) {
+        if (part.startsWith('text:')) {
+          const needle = part.slice(5).trim().toLowerCase()
+          const cands = Array.from(document.querySelectorAll('button, a, [role="button"], h2, h3, p, span'))
+          const hit = cands.find((el) => {
+            if (!isTourVis(el)) return false
+            const txt = (el.innerText || el.textContent || '').trim().toLowerCase()
+            return txt.length > 0 && txt.length <= 60 && txt.includes(needle)
+          })
+          if (hit) return hit
+        } else {
+          try {
+            const hit = Array.from(document.querySelectorAll(part)).find(isTourVis)
+            if (hit) return hit
+          } catch {}
+        }
+      }
+      return null
+    }
+
     function measure() {
-      const el = document.querySelector(activeStep.selector)
+      const el = findVisible(activeStep.selector)
       if (!el) {
         setRect(null)
         return
@@ -361,8 +448,8 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
       })
     }
 
-    const target = document.querySelector(activeStep.selector)
-    if (target) {
+    const target = findVisible(activeStep.selector)
+    if (target && !target.closest('.mobile-navigation, .site-header, header')) {
       target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
       // Measure immediately, mid-scroll, and after smooth scroll settles so spotlight hugs tightly
       measure()
@@ -464,7 +551,7 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
 
       {/* Floating popup near cursor */}
       <div
-        className="tour-popover"
+        className={`tour-popover ${rect && ((rect.top - 72) > (window.innerHeight - rect.bottom - 76)) ? "tour-popover-top" : "tour-popover-bottom"}`}
         style={{
           width: `${cardW}px`,
           transform: `translate3d(${popLeft}px, ${popTop}px, 0)`,
@@ -483,11 +570,11 @@ function GuidedCursorTour({ steps, stepIndex, onNext, onBack, onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.35rem' }}>
             <span
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 9,
-                background: '#f3fce8',
-                border: '1px solid #d7ecc0',
+                width: 'auto',
+                height: 'auto',
+                borderRadius: 0,
+                background: 'transparent',
+                border: 'none',
                 color: '#097739',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -634,6 +721,23 @@ function MobileNavIcon({ id }) {
   if (id === 'garden') return <SproutOutlineIcon />
   if (id === 'focus') return <ClockIcon />
   if (id === 'teach') return <ChatIcon />
+  if (id === 'work') {
+    return (
+      <svg fill="none" stroke="currentColor" strokeWidth="1.85" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="4" width="5" height="16" rx="1.2" />
+        <rect x="10" y="4" width="5" height="11" rx="1.2" />
+        <rect x="17" y="4" width="4" height="14" rx="1.2" />
+      </svg>
+    )
+  }
+  if (id === 'ranking') {
+    return (
+      <svg fill="none" stroke="currentColor" strokeWidth="1.85" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+      </svg>
+    )
+  }
   return (
     <svg fill="none" stroke="currentColor" strokeWidth="1.85" viewBox="0 0 24 24" aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -734,7 +838,7 @@ function NotificationsMenu({ dashboard, subjectsData, onNavigate, onOpenTeach })
       if (total > 0 && done === total) {
         items.push({
           id: `tree-${t.id}`,
-          title: `🌳 ${t.name} reached 100%!`,
+          title: `${t.name} reached 100%!`,
           meta: `${s.name} · Full tree grown`,
           action: () => onNavigate('garden'),
         })
@@ -793,20 +897,22 @@ function NotificationsMenu({ dashboard, subjectsData, onNavigate, onOpenTeach })
           <span
             style={{
               position: 'absolute',
-              top: 4,
-              right: 5,
-              minWidth: 16,
-              height: 16,
+              top: -3,
+              right: -3,
+              minWidth: 17,
+              height: 17,
               padding: '0 4px',
               borderRadius: 999,
               background: '#097739',
+              border: '2px solid #ffffff',
               color: '#ffffff',
-              fontSize: '0.65rem',
+              fontSize: '0.62rem',
               fontWeight: 700,
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               lineHeight: 1,
+              boxSizing: 'border-box',
             }}
           >
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -817,6 +923,7 @@ function NotificationsMenu({ dashboard, subjectsData, onNavigate, onOpenTeach })
       {open && (
         <div
           role="menu"
+          className="notif-panel"
           style={{
             position: 'absolute',
             top: 'calc(100% + 10px)',
@@ -884,6 +991,31 @@ function NotificationsMenu({ dashboard, subjectsData, onNavigate, onOpenTeach })
       )}
     </div>
   )
+}
+
+function resizeAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const size = 160
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        const minSide = Math.min(img.width, img.height)
+        const sx = (img.width - minSide) / 2
+        const sy = (img.height - minSide) / 2
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size)
+        resolve(canvas.toDataURL('image/jpeg', 0.82))
+      }
+      img.onerror = reject
+      img.src = reader.result
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
 }
 
 function AvatarMenu({ user, onNavigate, onLogout }) {
@@ -959,8 +1091,26 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
             type="button"
             role="menuitem"
             className="avatar-menu-item"
+            onClick={() => { setOpen(false); onNavigate('ranking') }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+              <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+            </svg>
+            <span>Ranking</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="avatar-menu-item"
             onClick={() => { setOpen(false); onNavigate('progress') }}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 19h16" />
+              <path d="M7 15v-4" />
+              <path d="M12 15V7" />
+              <path d="M17 15v-6" />
+            </svg>
             <span>Progress</span>
           </button>
           <button
@@ -969,6 +1119,10 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
             className="avatar-menu-item"
             onClick={() => { setOpen(false); onNavigate('subjects') }}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
             <span>Subjects</span>
           </button>
           <button
@@ -977,6 +1131,10 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
             className="avatar-menu-item"
             onClick={() => { setOpen(false); onNavigate('settings') }}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
             <span>Settings</span>
           </button>
           <button
@@ -996,6 +1154,55 @@ function AvatarMenu({ user, onNavigate, onLogout }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    const onCaptureChange = (e) => {
+      const input = e.target
+      if (!input || input.tagName !== 'INPUT' || input.type !== 'file') return
+      if (input.dataset.sproutlyCropped === '1') {
+        delete input.dataset.sproutlyCropped
+        return
+      }
+      const accept = (input.getAttribute('accept') || '').toLowerCase()
+      const file = input.files?.[0]
+      if (!file) return
+      if (!accept.includes('image') && !file.type.startsWith('image/')) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      const origInput = input
+      setCropState({
+        file,
+        onDone: (dataUrl) => {
+          fetch(dataUrl)
+            .then((r) => r.blob())
+            .then((blob) => {
+              const croppedFile = new File([blob], 'avatar.jpg', { type: 'image/jpeg' })
+              const dt = new DataTransfer()
+              dt.items.add(croppedFile)
+              origInput.files = dt.files
+              origInput.dataset.sproutlyCropped = '1'
+              origInput.dispatchEvent(new Event('change', { bubbles: true }))
+            })
+        },
+      })
+    }
+    document.addEventListener('change', onCaptureChange, true)
+    return () => document.removeEventListener('change', onCaptureChange, true)
+  }, [])
+
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('sproutly_theme') || 'light' } catch { return 'light' }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try { localStorage.setItem('sproutly_theme', theme) } catch {}
+  }, [theme])
+
+  const [cropState, setCropState] = useState(null)
+  const openPhotoCropper = (file, onDone) => {
+    if (!file) return
+    setCropState({ file, onDone })
+  }
+
   const [authLoading, setAuthLoading] = useState(true)
   const [user, setUser] = useState(null)
   const [view, setView] = useState(() => getViewFromLocation())
@@ -1150,10 +1357,26 @@ export default function App() {
 
   const [selectedTopicId, setSelectedTopicId] = useState('')
   const [selectedTaskId, setSelectedTaskId] = useState('')
+  useEffect(() => {
+    const lock = Boolean(user)
+    document.documentElement.classList.toggle('app-no-scroll', lock)
+    document.body.classList.toggle('app-no-scroll', lock)
+    return () => {
+      document.documentElement.classList.remove('app-no-scroll')
+      document.body.classList.remove('app-no-scroll')
+    }
+  }, [user])
+
+  const [showTeachHints, setShowTeachHints] = useState(false)
   const [workTaskForms, setWorkTaskForms] = useState({})
   const [rankingPeriod, setRankingPeriod] = useState('weekly')
   const [rankingData, setRankingData] = useState(null)
   const [rankingLoading, setRankingLoading] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [settingsQuery, setSettingsQuery] = useState('')
+  const [settingsSection, setSettingsSection] = useState(null)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const [addingTopicForSubject, setAddingTopicForSubject] = useState(null)
   const [addingSubjectOpen, setAddingSubjectOpen] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState(null)
@@ -1165,7 +1388,7 @@ export default function App() {
   const [highlightNext, setHighlightNext] = useState(false)
   const [, setEcoTick] = useState(0)
 
-  const [authForm, setAuthForm] = useState({ username: '', email: '', password: '' })
+  const [authForm, setAuthForm] = useState({ username: '', email: '', password: '', gender: '', avatar_url: '' })
   const [authBusy, setAuthBusy] = useState(false)
 
   const [subjectForm, setSubjectForm] = useState({ name: '', exam_date: '' })
@@ -1173,6 +1396,7 @@ export default function App() {
   const [taskForm, setTaskForm] = useState({ title: '', subject_id: '', due_date: '' })
 
   const [timerSeconds, setTimerSeconds] = useState(0)
+  const [timerMs, setTimerMs] = useState(0)
   const [timerRunning, setTimerRunning] = useState(false)
   const [pausedByTab, setPausedByTab] = useState(false)
   const [autoPauseOnTabLeave, setAutoPauseOnTabLeave] = useState(() => {
@@ -1183,7 +1407,7 @@ export default function App() {
       return true
     }
   })
-  const [timerStatus, setTimerStatus] = useState('Pauses automatically when you switch tabs.')
+  const [timerStatus, setTimerStatus] = useState('')
 
   const [teachText, setTeachText] = useState('')
   const [teachResult, setTeachResult] = useState(null)
@@ -1375,8 +1599,16 @@ export default function App() {
   }, [user, loadAllData, showFlash])
 
   useEffect(() => {
-    if (!timerRunning) return
-    const id = setInterval(() => setTimerSeconds((s) => s + 1), 1000)
+    if (!timerRunning) {
+      if (timerSeconds === 0) setTimerMs(0)
+      return
+    }
+    const startWall = Date.now() - (timerSeconds * 1000 + timerMs * 10)
+    const id = setInterval(() => {
+      const elapsed = Math.max(0, Date.now() - startWall)
+      setTimerSeconds(Math.floor(elapsed / 1000))
+      setTimerMs(Math.floor((elapsed % 1000) / 10))
+    }, 37)
     return () => clearInterval(id)
   }, [timerRunning])
 
@@ -1439,6 +1671,10 @@ export default function App() {
               email: authForm.email,
               password1: authForm.password,
               password2: authForm.password,
+              gender: authForm.gender || '',
+              avatar_url: authForm.avatar_url || '',
+              gender: authForm.gender || '',
+              avatar_url: authForm.avatar_url || '',
             })
       setUser(res.user)
       syncUserForms(res.user)
@@ -1808,7 +2044,7 @@ export default function App() {
     try {
       await api.logFocus({ topic_id: Number(topicId), focused_seconds: timerSeconds })
       setTimerSeconds(0)
-      setTimerStatus('Pauses automatically when you switch tabs.')
+      setTimerStatus('')
       await loadAllData()
       openTeachForTopic(topicId, true)
     } catch (err) {
@@ -1903,6 +2139,36 @@ export default function App() {
     }
   }
 
+  async function handleDeleteAccount(e) {
+    e.preventDefault()
+    if (deleteConfirm.trim() !== 'DELETE') {
+      showFlash('Type DELETE to confirm account deletion.', 'error')
+      return
+    }
+    setDeleteBusy(true)
+    try {
+      const uid = user?.id
+      await api.deleteAccount({ confirm: deleteConfirm.trim(), password: deletePassword })
+      if (uid) {
+        try {
+          window.localStorage.removeItem('sproutly_bootstrap_v1:' + uid)
+          window.localStorage.removeItem('sproutly_nested_work_v1:' + uid)
+          window.localStorage.removeItem('sproutly_bleep_chat_v1:' + uid)
+        } catch {}
+      }
+      setUser(null)
+      setDashboard(null)
+      setDeleteConfirm('')
+      setDeletePassword('')
+      showFlash('Your account has been permanently deleted.')
+      window.location.href = '/welcome/'
+    } catch (err) {
+      showFlash(err.message || 'Could not delete account.', 'error')
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
   async function handleSaveSettings(e) {
     e.preventDefault()
     try {
@@ -1917,12 +2183,24 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="site-shell">
-        <main id="main-content" className="page-main">
-          <div className="content-container">
-            <p className="record-meta">Loading Sproutly…</p>
+      <div className="sprout-splash" role="status" aria-live="polite" aria-label="Loading Sproutly">
+        <div className="sprout-splash-inner">
+          <div className="sprout-splash-stage" aria-hidden="true">
+            <div className="sprout-splash-halo" />
+            <div className="sprout-splash-badge">
+              <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+                <circle className="sp-soil" cx="20" cy="31" r="4" fill="currentColor" fillOpacity="0.95" />
+                <path className="sp-stem" d="M20 31V17" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                <path className="sp-leaf-l" d="M20 22C13.5 22 9.5 17.5 9.5 11.5C15.5 11.5 20 15.5 20 22Z" fill="currentColor" />
+                <path className="sp-leaf-r" d="M20 19C26.5 19 30.5 14.5 30.5 8.5C24.5 8.5 20 12.5 20 19Z" fill="#b6f263" />
+              </svg>
+            </div>
           </div>
-        </main>
+          <span className="sprout-splash-name">Sproutly</span>
+          <div className="sprout-splash-track" aria-hidden="true">
+            <div className="sprout-splash-bar" />
+          </div>
+        </div>
       </div>
     )
   }
@@ -1984,7 +2262,7 @@ export default function App() {
         </div>
       </header>
 
-      <main id="main-content" className={user && view === 'garden' ? 'pure-garden-main' : 'page-main'}>
+      <main id="main-content" data-view={view} className={user && view === 'garden' ? 'pure-garden-main' : 'page-main'}>
         <div className={user && view === 'garden' ? 'content-container' : 'content-container stack-lg'}>
           {flash && (
             <div
@@ -2121,19 +2399,59 @@ export default function App() {
                     </div>
 
                     {authMode === 'register' && (
-                      <div className="field auth-field-reveal">
-                        <label htmlFor="auth-email">Email address</label>
-                        <input
-                          id="auth-email"
-                          type="email"
-                          required
-                          className="form-control"
-                          autoComplete="email"
-                          placeholder="you@university.edu"
-                          value={authForm.email}
-                          onChange={(e) => setAuthForm((p) => ({ ...p, email: e.target.value }))}
-                        />
-                      </div>
+                      <>
+                        <div className="field auth-field-reveal">
+                          <label htmlFor="auth-email">Email address</label>
+                          <input
+                            id="auth-email"
+                            type="email"
+                            required
+                            className="form-control"
+                            autoComplete="email"
+                            placeholder="you@university.edu"
+                            value={authForm.email}
+                            onChange={(e) => setAuthForm((p) => ({ ...p, email: e.target.value }))}
+                          />
+                        </div>
+                        <div className="field auth-field-reveal">
+                          <label htmlFor="auth-gender">Gender (optional)</label>
+                          <select
+                            id="auth-gender"
+                            className="form-control"
+                            value={authForm.gender}
+                            onChange={(e) => setAuthForm((p) => ({ ...p, gender: e.target.value }))}
+                          >
+                            <option value="">Prefer not to say</option>
+                            <option value="Female">Female</option>
+                            <option value="Male">Male</option>
+                            <option value="Non-binary">Non-binary</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </div>
+                        <div className="field auth-field-reveal">
+                          <label htmlFor="auth-avatar">Profile photo (optional)</label>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                            <div style={{ width: 42, height: 42, borderRadius: 999, background: '#f2f3f5', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#71717a', fontSize: '0.75rem', fontWeight: 600 }}>
+                              {authForm.avatar_url ? <img src={authForm.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'Pic'}
+                            </div>
+                            <input
+                              id="auth-avatar"
+                              type="file"
+                              accept="image/*"
+                              className="form-control"
+                              style={{ padding: '0.4rem 0.6rem', fontSize: '0.84rem' }}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0]
+                                if (!file) return
+                                try {
+                                  const dataUrl = await resizeAvatarFile(file)
+                                  setAuthForm((p) => ({ ...p, avatar_url: dataUrl }))
+                                } catch {}
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </>
                     )}
 
                     <div className="field">
@@ -2366,8 +2684,8 @@ export default function App() {
               )}
 
               {view === 'garden' && (
-                <div className="garden-layout-grid">
-                  <div className="stack-md" style={{ minWidth: 0 }}>
+                <div style={{ width: '100%', maxWidth: 1120, margin: '0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <div className="stack-md" style={{ width: '100%', minWidth: 0 }}>
                     <GardenScene
                       data={dashboard?.garden}
                       userId={user?.id}
@@ -2399,35 +2717,6 @@ export default function App() {
                     )}
                   </div>
 
-                  <aside className="panel garden-guide-card" aria-label="Garden guide">
-                    <h2 className="panel-title" style={{ margin: 0 }}>Garden Guide</h2>
-
-                    <div className="garden-guide-section">
-                      <p className="garden-guide-heading">Plant Stages (Size)</p>
-                      <p className="record-meta" style={{ margin: 0 }}>
-                        Grows from total focus time &amp; Bleep scores. Never shrinks.
-                      </p>
-                      <ul className="garden-stage-list">
-                        <li><span className="stage-dot s-seed" /><strong>Seed</strong> — Just added, no study yet</li>
-                        <li><span className="stage-dot s-sprout" /><strong>Sprout</strong> — First focus or check (5+ pts)</li>
-                        <li><span className="stage-dot s-young" /><strong>Young</strong> — Building momentum (20+ pts)</li>
-                        <li><span className="stage-dot s-bloom" /><strong>Blooming</strong> — Strong progress (50+ pts)</li>
-                        <li><span className="stage-dot s-tree" /><strong>Tree</strong> — Mastered topic (100+ pts)</li>
-                      </ul>
-                    </div>
-
-                    <div className="garden-guide-section garden-guide-divider">
-                      <p className="garden-guide-heading">Freshness (%)</p>
-                      <p className="record-meta" style={{ margin: 0 }}>
-                        Shows how recently you reviewed a topic (<strong>when it was last watered</strong>).
-                        It slowly drops over days as you forget — review or teach Bleep to bring it back to 100%.
-                      </p>
-                      <p className="record-meta" style={{ margin: '0.35rem 0 0', fontSize: '0.78rem' }}>
-                        Tip: A big <strong>Tree</strong> with low freshness means you learned it well before,
-                        but it needs a quick review soon.
-                      </p>
-                    </div>
-                  </aside>
                 </div>
               )}
 
@@ -2438,7 +2727,7 @@ export default function App() {
                       <h1 className="page-title">Focus timer</h1>
                       <p className="page-lead">
                         {autoPauseOnTabLeave
-                          ? 'Auto-pauses when you leave this tab.'
+                          ? ''
                           : 'Keeps running even if you switch tabs.'}
                       </p>
                     </div>
@@ -2457,8 +2746,8 @@ export default function App() {
                       </div>
 
                       <div className="timer-face" data-running={timerRunning ? 'true' : 'false'} aria-live="off">
-                        <p className="timer-clock">{formatClock(timerSeconds)}</p>
-                        <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>
+                        <p className="timer-clock" style={{ fontVariantNumeric: "tabular-nums" }}>{formatClock(timerSeconds)}<span style={{ fontSize: "0.52em", opacity: 0.55 }}>.{String(timerMs).padStart(2, "0")}</span></p>
+                        {timerStatus && <p className="record-meta" style={{ marginTop: '0.5rem' }}>{timerStatus}</p>}
                       </div>
 
                       <label className="checkbox-row" style={{ justifyContent: 'center' }}>
@@ -2471,7 +2760,7 @@ export default function App() {
                             if (!timerRunning) {
                               setTimerStatus(
                                 next
-                                  ? 'Pauses automatically when you switch tabs.'
+                                  ? ''
                                   : 'Timer will keep running if you switch tabs.'
                               )
                             }
@@ -2530,37 +2819,12 @@ export default function App() {
 
                 return (
                   <div style={{ maxWidth: '740px', margin: '0 auto', width: '100%' }} className="stack-md">
-                    <div className="page-header spread-row">
-                      <div>
-                        <h1 className="page-title">
-                          {twoMinCheck ? 'Two-minute teach check' : 'Teach Bleep'}
-                        </h1>
-                        <p className="page-lead">
-                          Explain a topic like you are teaching a friend — Bleep scores your recall and waters your plant.
-                        </p>
-                      </div>
-                      <a href="/garden" className="btn-secondary btn-sm" onClick={(e) => handleNavClick(e, 'garden')}>
-                        Back to garden
-                      </a>
-                    </div>
+                    
 
                     {subjectsData.topics?.length ? (
                       <section className="chat-shell" aria-label="Study buddy chat with Bleep">
-                        <div className="chat-topbar">
-                          <div className="chat-buddy">
-                            <span className="chat-avatar">
-                              <img src="/meditating-sprout.png" alt="Bleep" />
-                            </span>
-                            <div>
-                              <p className="record-title" style={{ margin: 0 }}>Bleep · Study Buddy</p>
-                              <p className="record-meta" style={{ margin: 0 }}>
-                                <span className="chat-status-dot" aria-hidden="true" />
-                                {teachBusy ? 'Thinking about your explanation…' : 'Ready to learn from you'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div style={{ minWidth: '250px', flex: '1 1 260px', maxWidth: '350px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', padding: '14px 16px 6px' }}>
+                          <div style={{ width: '100%', maxWidth: '300px' }}>
                             <TopicPicker
                               topics={subjectsData.topics}
                               value={selectedTopicId}
@@ -2575,80 +2839,17 @@ export default function App() {
                           </div>
                         </div>
 
-                        {topicTasks.length > 0 && (
-                          <div className="chat-task-bar">
-                            <label htmlFor="teach-task">Task to check off:</label>
-                            <select
-                              id="teach-task"
-                              className="form-control"
-                              value={selectedTaskId}
-                              onChange={(e) => setSelectedTaskId(e.target.value)}
-                            >
-                              <option value="">Just review topic (no specific task)</option>
-                              {topicTasks.map((tk) => (
-                                <option key={tk.id} value={tk.id}>
-                                  {tk.done ? '✓ ' : '○ '}{tk.title} (+{tk.growth_share ?? activeTopic.per_task_pct ?? 0}%)
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
+                        
 
                         <div className="chat-messages">
                           <div className="chat-row bleep">
                             <span className="record-meta">Bleep</span>
                             <div className="chat-bubble stack-sm">
                               <p style={{ margin: 0 }}>
-                                Hey! Teach me <strong>{activeTopic?.name}</strong> in your own words.
-                                Even 2–3 simple sentences helps your plant grow!
+                                Explain <strong>{activeTopic?.name}</strong> in your own words — even 2–3 simple sentences works.
                               </p>
 
-                              {keywordHints.length > 0 && (
-                                <div>
-                                  <span className="record-meta" style={{ display: 'block', marginBottom: '0.25rem' }}>
-                                    Tap key ideas to include them:
-                                  </span>
-                                  <div className="chat-chips">
-                                    {keywordHints.map((kw) => (
-                                      <button
-                                        key={kw}
-                                        type="button"
-                                        className="chat-chip"
-                                        onClick={() =>
-                                          setTeachText((prev) =>
-                                            prev.trim() ? `${prev.trim()} ${kw}` : `${kw}: `
-                                          )
-                                        }
-                                      >
-                                        + {kw}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-
-                              <div>
-                                <span className="record-meta" style={{ display: 'block', marginBottom: '0.25rem' }}>
-                                  Quick starters:
-                                </span>
-                                <div className="chat-chips">
-                                  {starterPrompts.map((starter) => (
-                                    <button
-                                      key={starter}
-                                      type="button"
-                                      className="chat-chip starter"
-                                      onClick={() =>
-                                        setTeachText((prev) =>
-                                          prev.trim() ? `${prev.trim()} ${starter}` : starter
-                                        )
-                                      }
-                                    >
-                                      “{starter.trim()}…”
-                                    </button>
-                                  ))}
-                                </div>
                               </div>
-                            </div>
                           </div>
 
                           {teachHistory.map((turn, idx) => (
@@ -2730,6 +2931,38 @@ export default function App() {
                           )}
                         </div>
 
+                        {keywordHints.length > 0 && (
+                          <div style={{ padding: '0 16px 8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm"
+                                style={{ padding: '2px 10px', fontSize: 12 }}
+                                onClick={() => setShowTeachHints((v) => !v)}
+                              >
+                                {showTeachHints ? 'Hide hints' : 'Hints'}
+                              </button>
+                            </div>
+                            {showTeachHints && (
+                              <div className="chat-chips">
+                                {keywordHints.map((kw) => (
+                                  <button
+                                    key={kw}
+                                    type="button"
+                                    className="chat-chip"
+                                    onClick={() =>
+                                      setTeachText((prev) =>
+                                        prev.trim() ? `${prev.trim()} ${kw}` : `${kw}: `
+                                      )
+                                    }
+                                  >
+                                    + {kw}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <form className="chat-composer" onSubmit={handleTeachSubmit}>
                           <textarea
                             id="teach-text"
@@ -2827,167 +3060,203 @@ export default function App() {
               )}
 
               {view === 'subjects' && (
-                <div className="stack-md">
-                  <div className="page-header">
-                    <div>
-                      <h1 className="page-title">Subjects and topics</h1>
-                      <p className="page-lead">Read-only overview. Register, edit, and delete subjects, chapters, and tasks from <a href="/work" onClick={(e) => handleNavClick(e, 'work')} style={{ color: '#097739', fontWeight: 600 }}>My work</a>.</p>
-                    </div>
+                <div className="subj-wrap">
+                  <div className="subj-top">
+                    <h1 className="subj-title">Subjects</h1>
+                    <button
+                      type="button"
+                      className="subj-work-btn"
+                      onClick={() => navigate('work')}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="3" width="7" height="18" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="11" rx="1.5" />
+                      </svg>
+                      <span>My work</span>
+                    </button>
                   </div>
 
-                  <div className="grid-12">
-                    <div className="span-7 stack-md">
-                      {subjectsData.subjects?.length ? (
-                        subjectsData.subjects.map((subject) => (
-                          <section key={subject.id} className="panel stack-sm">
-                            {editingSubjectId === subject.id ? (
-                              <form className="panel-header form-stack" style={{ marginBottom: 0 }} onSubmit={(e) => handleSaveSubjectEdit(e, subject.id)}>
-                                <div className="action-row" style={{ flexWrap: 'wrap' }}>
-                                  <input
-                                    type="text"
-                                    required
-                                    className="form-control"
-                                    style={{ flex: '1 1 160px' }}
-                                    value={editSubjectForm.name}
-                                    onChange={(e) => setEditSubjectForm((p) => ({ ...p, name: e.target.value }))}
-                                  />
-                                  <input
-                                    type="date"
-                                    className="form-control"
-                                    style={{ width: 'auto' }}
-                                    value={editSubjectForm.exam_date}
-                                    onChange={(e) => setEditSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
-                                  />
-                                  <button type="submit" className="btn-primary btn-sm">Save</button>
-                                  <button type="button" className="btn-ghost btn-sm" onClick={() => setEditingSubjectId(null)}>Cancel</button>
-                                </div>
-                              </form>
-                            ) : (
-                              <div className="spread-row panel-header" style={{ marginBottom: 0, flexWrap: 'wrap', gap: '0.5rem' }}>
-                                <div className="action-row" style={{ flexWrap: 'wrap' }}>
-                                  <h2 className="section-heading">{subject.name}</h2>
+                  {subjectsData.subjects?.length ? (
+                    <div className="subj-list">
+                      {subjectsData.subjects.map((subject) => (
+                        <section key={subject.id} className="subj-card">
+                          {editingSubjectId === subject.id ? (
+                            <form className="subj-edit-form" onSubmit={(e) => handleSaveSubjectEdit(e, subject.id)}>
+                              <input
+                                type="text"
+                                required
+                                className="subj-input"
+                                value={editSubjectForm.name}
+                                onChange={(e) => setEditSubjectForm((p) => ({ ...p, name: e.target.value }))}
+                              />
+                              <input
+                                type="date"
+                                className="subj-input"
+                                value={editSubjectForm.exam_date}
+                                onChange={(e) => setEditSubjectForm((p) => ({ ...p, exam_date: e.target.value }))}
+                              />
+                              <div className="subj-edit-actions">
+                                <button type="submit" className="subj-save-btn">Save</button>
+                                <button type="button" className="subj-cancel-btn" onClick={() => setEditingSubjectId(null)}>Cancel</button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="subj-card-head">
+                              <div className="subj-head-left">
+                                <span className="subj-badge-icon" aria-hidden="true">
+                                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                                  </svg>
+                                </span>
+                                <div className="subj-head-meta">
+                                  <h2 className="subj-name">{subject.name}</h2>
                                   {subject.exam_date && (
-                                    <span className="status-badge info">Exam: {subject.exam_date}</span>
+                                    <span className="subj-exam-pill">
+                                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                                        <path d="M16 2v4M8 2v4M3 10h18" />
+                                      </svg>
+                                      {subject.exam_date}
+                                    </span>
                                   )}
                                 </div>
-                                <div className="action-row">
-                                  <button
-                                    type="button"
-                                    className="btn-ghost btn-sm"
-                                    onClick={() => {
-                                      setEditingSubjectId(subject.id)
-                                      setEditSubjectForm({ name: subject.name, exam_date: subject.exam_date || '' })
-                                    }}
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn-ghost btn-sm"
-                                    style={{ color: '#b42318' }}
-                                    onClick={() => handleDeleteSubject(subject)}
-                                  >
-                                    Delete
-                                  </button>
-                                </div>
                               </div>
-                            )}
+                              <div className="subj-icon-actions">
+                                <button
+                                  type="button"
+                                  className="subj-icon-btn"
+                                  aria-label="Edit subject"
+                                  onClick={() => {
+                                    setEditingSubjectId(subject.id)
+                                    setEditSubjectForm({ name: subject.name, exam_date: subject.exam_date || '' })
+                                  }}
+                                >
+                                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M12 20h9" />
+                                    <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                                  </svg>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="subj-icon-btn danger"
+                                  aria-label="Delete subject"
+                                  onClick={() => handleDeleteSubject(subject)}
+                                >
+                                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M3 6h18" />
+                                    <path d="M8 6V4h8v2" />
+                                    <path d="M19 6l-1 14H6L5 6" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </div>
+                          )}
 
-                            {subject.topics?.length ? (
-                              <ul className="record-list">
-                                {subject.topics.map((topic) => (
-                                  <li key={topic.id} className="spread-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-                                    {editingTopicId === topic.id ? (
-                                      <form className="form-stack" style={{ width: '100%' }} onSubmit={(e) => handleSaveTopicEdit(e, topic.id)}>
-                                        <div className="action-row" style={{ flexWrap: 'wrap' }}>
-                                          <input
-                                            type="text"
-                                            required
-                                            className="form-control"
-                                            style={{ flex: '1 1 150px' }}
-                                            placeholder="Topic name"
-                                            value={editTopicForm.name}
-                                            onChange={(e) => setEditTopicForm((p) => ({ ...p, name: e.target.value }))}
-                                          />
-                                          <input
-                                            type="text"
-                                            className="form-control"
-                                            style={{ flex: '2 1 200px' }}
-                                            placeholder="Keywords (comma-separated)"
-                                            value={editTopicForm.keywords}
-                                            onChange={(e) => setEditTopicForm((p) => ({ ...p, keywords: e.target.value }))}
-                                          />
-                                          <button type="submit" className="btn-primary btn-sm">Save</button>
-                                          <button type="button" className="btn-ghost btn-sm" onClick={() => setEditingTopicId(null)}>Cancel</button>
-                                        </div>
-                                      </form>
-                                    ) : (
-                                      <>
-                                        <div>
-                                          <p className="record-title">{topic.name}</p>
-                                          {topic.keywords && (
-                                            <p className="record-meta">{topic.keywords}</p>
-                                          )}
-                                        </div>
-                                        <div className="action-row" style={{ flexWrap: 'wrap' }}>
-                                          <span className="status-badge tabular">
-                                            {Math.round(topic.freshness * 100)}%
+                          {subject.topics?.length > 0 && (
+                            <div className="subj-topics">
+                              {subject.topics.map((topic) => (
+                                <div key={topic.id} className="subj-topic-row">
+                                  {editingTopicId === topic.id ? (
+                                    <form className="subj-edit-form" style={{ width: '100%' }} onSubmit={(e) => handleSaveTopicEdit(e, topic.id)}>
+                                      <input
+                                        type="text"
+                                        required
+                                        className="subj-input"
+                                        placeholder="Topic name"
+                                        value={editTopicForm.name}
+                                        onChange={(e) => setEditTopicForm((p) => ({ ...p, name: e.target.value }))}
+                                      />
+                                      <input
+                                        type="text"
+                                        className="subj-input"
+                                        placeholder="Keywords"
+                                        value={editTopicForm.keywords}
+                                        onChange={(e) => setEditTopicForm((p) => ({ ...p, keywords: e.target.value }))}
+                                      />
+                                      <div className="subj-edit-actions">
+                                        <button type="submit" className="subj-save-btn">Save</button>
+                                        <button type="button" className="subj-cancel-btn" onClick={() => setEditingTopicId(null)}>Cancel</button>
+                                      </div>
+                                    </form>
+                                  ) : (
+                                    <>
+                                      <div className="subj-topic-head">
+                                        <div className="subj-topic-info">
+                                          <span className="subj-topic-icon" aria-hidden="true">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                              <path d="M12 22v-9" />
+                                              <path d="M12 13C12 8 7 6 3 6c0 5 2 9 9 7Z" />
+                                              <path d="M12 13c0-5 5-7 9-7 0 5-2 9-9 7Z" />
+                                            </svg>
                                           </span>
-                                          <button type="button" className="btn-secondary btn-sm" onClick={() => openTeachForTopic(topic.id)}>
-                                            Teach
-                                          </button>
-                                          <button
-                                            type="button"
-                                            className="btn-ghost btn-sm"
-                                            onClick={() => {
-                                              setEditingTopicId(topic.id)
-                                              setEditTopicForm({
-                                                name: topic.name,
-                                                keywords: topic.keywords || '',
-                                                subject_id: topic.subject_id || subject.id,
-                                              })
-                                            }}
-                                          >
-                                            Edit
-                                          </button>
-                                          <button
-                                            type="button"
-                                            className="btn-ghost btn-sm"
-                                            style={{ color: '#b42318' }}
-                                            onClick={() => handleDeleteTopic(topic)}
-                                          >
-                                            Delete
-                                          </button>
+                                          <div className="subj-topic-title">{topic.name}</div>
                                         </div>
-                                      </>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="record-meta">No topics yet.</p>
-                            )}
-                          </section>
-                        ))
-                      ) : (
-                        <section className="panel">
-                          <p className="record-meta">No subjects yet. Add one on the right.</p>
-                        </section>
-                      )}
-                    </div>
+                                        <span className="subj-pct tabular">{Math.round(topic.freshness * 100)}%</span>
+                                      </div>
 
-                    <div className="span-5 stack-md">
-                      <section className="panel stack-sm">
-                        <h2 className="section-heading">Manage in My work</h2>
-                        <p className="record-meta" style={{ margin: 0 }}>
-                          All subjects, chapters/topics, and tasks are registered exclusively in My work so every seed in your garden and every Teach Bleep check stays 100% in sync.
-                        </p>
-                        <button type="button" className="btn-primary" onClick={() => navigate('work')}>
-                          Open My work
-                        </button>
-                      </section>
+                                      {topic.keywords && (
+                                        <div className="subj-topic-kw">{topic.keywords}</div>
+                                      )}
+
+                                      <div className="subj-progress-track">
+                                        <div className="subj-progress-fill" style={{ width: `${Math.max(0, Math.min(100, Math.round(topic.freshness * 100)))}%` }} />
+                                      </div>
+
+                                      <div className="subj-topic-actions">
+                                        <button
+                                          type="button"
+                                          className="subj-icon-btn teach"
+                                          aria-label="Teach topic"
+                                          onClick={() => openTeachForTopic(topic.id)}
+                                        >
+                                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                          </svg>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="subj-icon-btn"
+                                          aria-label="Edit topic"
+                                          onClick={() => {
+                                            setEditingTopicId(topic.id)
+                                            setEditTopicForm({
+                                              name: topic.name,
+                                              keywords: topic.keywords || '',
+                                              subject_id: topic.subject_id || subject.id,
+                                            })
+                                          }}
+                                        >
+                                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M12 20h9" />
+                                            <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                                          </svg>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="subj-icon-btn danger"
+                                          aria-label="Delete topic"
+                                          onClick={() => handleDeleteTopic(topic)}
+                                        >
+                                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M3 6h18" />
+                                            <path d="M8 6V4h8v2" />
+                                            <path d="M19 6l-1 14H6L5 6" />
+                                          </svg>
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </section>
+                      ))}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="subj-empty">No subjects yet.</div>
+                  )}
                 </div>
               )}
 
@@ -3006,7 +3275,7 @@ export default function App() {
                   <div className="page-header">
                     <div>
                       <h1 className="page-title">My work</h1>
-                      <p className="page-lead">Organize subjects, chapters/topics, and tasks — each topic plants one seed, and teaching Bleep auto-checks off each task to grow it to 100%.</p>
+                      
                     </div>
                   </div>
 
@@ -3102,7 +3371,7 @@ export default function App() {
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                                   <span className="status-badge tabular" style={{ fontSize: '0.68rem', padding: '2px 6px' }}>
-                                    {pct === 100 ? '🌳 100%' : `${pct}%`}
+                                    {pct === 100 ? (<span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22v-7" /><path d="M12 3l-6 8h12L12 3z" /><path d="M12 8l-5 7h10l-5-7z" /></svg>100%</span>) : `${pct}%`}
                                   </span>
                                   <button
                                     type="button"
@@ -3455,212 +3724,619 @@ export default function App() {
                 </div>
               )}
 
-              {view === 'ranking' && (
-                <div style={{ maxWidth: '720px', margin: '0 auto', width: '100%' }} className="stack-md">
-                  <div className="page-header spread-row">
-                    <div>
-                      <h1 className="page-title">Student Focus Ranking</h1>
-                      <p className="page-lead">
-                        Ranked by total focus time logged
-                        {rankingData?.current_user_rank ? ` · You are #${rankingData.current_user_rank}` : ''}
-                      </p>
-                    </div>
+              {view === 'ranking' && (() => {
+                const entries = rankingData?.entries || []
+                const top3 = entries.slice(0, 3)
+                const rest = entries.slice(3)
+                const podiumOrder = top3.length >= 2
+                  ? [top3[1], top3[0], top3[2]].filter(Boolean)
+                  : top3
+                const initials = (name) => {
+                  const clean = (name || '?').trim()
+                  return clean.slice(0, 2).toUpperCase()
+                }
+                const medalColor = (rank) =>
+                  rank === 1 ? '#e6a817' : rank === 2 ? '#9ca3af' : '#c07a45'
+                const renderWreath = (color, size) => (
+                  <svg
+                    width={size}
+                    height={size}
+                    viewBox="0 0 120 120"
+                    fill="none"
+                    aria-hidden="true"
+                    className="rk-wreath-svg"
+                    style={{ color }}
+                  >
+                    <g fill="currentColor">
+                      <path d="M51 98 C45 96, 40 99, 36 102 C42 103, 48 102, 51 98Z" />
+                      <path d="M49 95 C43 90, 38 89, 33 90 C37 94, 43 96, 49 95Z" />
+                      <path d="M40 91 C34 90, 29 92, 24 96 C30 97, 36 95, 40 91Z" />
+                      <path d="M36 86 C31 80, 26 78, 21 78 C24 83, 30 86, 36 86Z" />
+                      <path d="M29 81 C23 79, 18 81, 14 84 C19 86, 25 85, 29 81Z" />
+                      <path d="M27 74 C23 68, 19 64, 15 62 C16 68, 21 73, 27 74Z" />
+                      <path d="M23 66 C18 62, 13 61, 9 61 C12 66, 17 69, 23 66Z" />
+                      <path d="M23 58 C21 51, 18 46, 15 43 C15 49, 18 55, 23 58Z" />
+                      <path d="M22 49 C18 44, 15 41, 11 39 C13 45, 17 49, 22 49Z" />
+                      <path d="M25 41 C25 34, 24 29, 22 25 C20 31, 21 37, 25 41Z" />
+                      <path d="M27 34 C25 28, 24 23, 23 19 C20 25, 22 31, 27 34Z" />
+                      <path d="M32 28 C34 22, 36 18, 39 14 C33 17, 30 22, 32 28Z" />
+                      <path d="M31 24 C30 19, 30 15, 31 11 C27 16, 27 21, 31 24Z" />
+                    </g>
+                    <g fill="currentColor" transform="translate(120,0) scale(-1,1)">
+                      <path d="M51 98 C45 96, 40 99, 36 102 C42 103, 48 102, 51 98Z" />
+                      <path d="M49 95 C43 90, 38 89, 33 90 C37 94, 43 96, 49 95Z" />
+                      <path d="M40 91 C34 90, 29 92, 24 96 C30 97, 36 95, 40 91Z" />
+                      <path d="M36 86 C31 80, 26 78, 21 78 C24 83, 30 86, 36 86Z" />
+                      <path d="M29 81 C23 79, 18 81, 14 84 C19 86, 25 85, 29 81Z" />
+                      <path d="M27 74 C23 68, 19 64, 15 62 C16 68, 21 73, 27 74Z" />
+                      <path d="M23 66 C18 62, 13 61, 9 61 C12 66, 17 69, 23 66Z" />
+                      <path d="M23 58 C21 51, 18 46, 15 43 C15 49, 18 55, 23 58Z" />
+                      <path d="M22 49 C18 44, 15 41, 11 39 C13 45, 17 49, 22 49Z" />
+                      <path d="M25 41 C25 34, 24 29, 22 25 C20 31, 21 37, 25 41Z" />
+                      <path d="M27 34 C25 28, 24 23, 23 19 C20 25, 22 31, 27 34Z" />
+                      <path d="M32 28 C34 22, 36 18, 39 14 C33 17, 30 22, 32 28Z" />
+                      <path d="M31 24 C30 19, 30 15, 31 11 C27 16, 27 21, 31 24Z" />
+                    </g>
+                    <path
+                      d="M60 95 L61.8 100.2 L67 102 L61.8 103.8 L60 109 L58.2 103.8 L53 102 L58.2 100.2 Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                )
+                return (
+                  <div className="rk-wrap">
+                    <div className="rk-sticky-top">
+                      <div className="rk-top">
+                        <h1 className="rk-title">Ranking</h1>
+                        {rankingData?.current_user_rank && (
+                          <span className="rk-you-pill tabular">
+                            You #{rankingData.current_user_rank}
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="ranking-tabs" role="tablist" aria-label="Ranking period">
-                      {[
-                        { id: 'daily', label: 'Daily' },
-                        { id: 'weekly', label: 'Weekly' },
-                        { id: 'all_time', label: 'All time' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={rankingPeriod === tab.id}
-                          className={`ranking-tab ${rankingPeriod === tab.id ? 'active' : ''}`}
-                          onClick={() => {
-                            setRankingPeriod(tab.id)
-                            loadRanking(tab.id)
-                          }}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="panel stack-sm">
-                    {rankingLoading && !rankingData?.entries?.length ? (
-                      <p className="record-meta">Loading ranking…</p>
-                    ) : rankingData?.entries?.length ? (
-                      <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                        {rankingData.entries.map((entry) => (
-                          <li
-                            key={entry.username}
-                            className={`ranking-row ${entry.is_current_user ? 'me' : ''}`}
+                      <div className="rk-seg" role="tablist" aria-label="Ranking period">
+                        {[
+                          { id: 'daily', label: 'Daily' },
+                          { id: 'weekly', label: 'Weekly' },
+                          { id: 'all_time', label: 'All time' },
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={rankingPeriod === tab.id}
+                            className={`rk-seg-btn ${rankingPeriod === tab.id ? 'active' : ''}`}
+                            onClick={() => {
+                              setRankingPeriod(tab.id)
+                              loadRanking(tab.id)
+                            }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
-                              <span className="ranking-rank">{entry.rank}</span>
-                              <div style={{ minWidth: 0 }}>
-                                <p className="record-title" style={{ margin: 0 }}>
-                                  {entry.display_name}
-                                  {entry.is_current_user ? ' (You)' : ''}
-                                </p>
-                                <p className="record-meta" style={{ margin: 0 }}>@{entry.username}</p>
-                              </div>
-                            </div>
-                            <span className="status-badge healthy tabular">{entry.minutes} min</span>
-                          </li>
+                            {tab.label}
+                          </button>
                         ))}
-                      </ul>
-                    ) : (
-                      <p className="record-meta">No focus time logged yet for this period.</p>
-                    )}
+                      </div>
+
+                      {entries.length > 0 && (
+                        <div className="rk-podium-fixed">
+                          {podiumOrder.map((entry) => {
+                            const isFirst = entry.rank === 1
+                            const mc = medalColor(entry.rank)
+                            return (
+                              <div
+                                key={entry.username}
+                                className={`rk-podium-slot ${isFirst ? 'first' : ''} ${entry.is_current_user ? 'me' : ''}`}
+                              >
+                                <div className="rk-wreath-box">
+                                  {renderWreath(mc, isFirst ? 86 : 74)}
+                                  <span className="rk-wreath-avatar">
+                                    {initials(entry.display_name || entry.username)}
+                                  </span>
+                                  <span className="rk-rank-chip" style={{ background: mc }}>
+                                    {entry.rank}
+                                  </span>
+                                </div>
+                                <div className="rk-podium-name">
+                                  {entry.display_name}
+                                  {entry.is_current_user ? ' · You' : ''}
+                                </div>
+                                <div className="rk-podium-min tabular">{entry.minutes} min</div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {rankingLoading && !entries.length ? (
+                      <div className="rk-empty">Loading ranking…</div>
+                    ) : rest.length > 0 ? (
+                      <div className="rk-list-scroll">
+                        {rest.map((entry) => {
+                          const showHandle =
+                            entry.username &&
+                            entry.display_name?.toLowerCase() !== entry.username.toLowerCase()
+                          return (
+                            <div
+                              key={entry.username}
+                              className={`rk-row ${entry.is_current_user ? 'me' : ''}`}
+                            >
+                              <div className="rk-row-left">
+                                <span className="rk-num tabular">{entry.rank}</span>
+                                <span className="rk-row-avatar">
+                                  {initials(entry.display_name || entry.username)}
+                                </span>
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="rk-name">
+                                    {entry.display_name}
+                                    {entry.is_current_user ? ' (You)' : ''}
+                                  </div>
+                                  {showHandle && (
+                                    <div className="rk-handle">@{entry.username}</div>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="rk-min tabular">{entry.minutes} min</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ) : !entries.length ? (
+                      <div className="rk-empty">No focus time logged yet.</div>
+                    ) : null}
                   </div>
+                )
+              })()}
+
+              {view === 'notifications' && (
+                <div className="stack-md">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                    <button
+                      type="button"
+                      aria-label="Back"
+                      onClick={() => navigate('today')}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 999,
+                        border: '1px solid #e4e4e7',
+                        background: '#ffffff',
+                        color: '#18181b',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M15 18l-6-6 6-6" />
+                      </svg>
+                    </button>
+                    <h1 className="page-title" style={{ margin: 0, fontSize: '1.35rem' }}>Notifications</h1>
+                  </div>
+
+                  {(() => {
+                    const nItems = []
+                    const todayD = new Date()
+                    todayD.setHours(0, 0, 0, 0)
+                    ;(subjectsData?.subjects || []).forEach((s) => {
+                      if (s.exam_date) {
+                        const d = new Date(s.exam_date + 'T00:00:00')
+                        const diff = Math.round((d - todayD) / 86400000)
+                        if (diff >= 0 && diff <= 14) {
+                          nItems.push({
+                            id: `exam-${s.id}`,
+                            title: `${s.name} exam ${diff === 0 ? 'today' : `in ${diff} day${diff === 1 ? '' : 's'}`}`,
+                            meta: s.exam_date,
+                            badge: 'Exam',
+                            action: () => navigate('work'),
+                          })
+                        }
+                      }
+                      ;(s.topics || []).forEach((t) => {
+                        const tasks = t.tasks || []
+                        const done = t.done_tasks ?? tasks.filter((tk) => tk.done).length
+                        const total = t.total_tasks ?? tasks.length
+                        if (total > 0 && done === total) {
+                          nItems.push({
+                            id: `tree-${t.id}`,
+                            title: `${t.name} reached 100%!`,
+                            meta: `${s.name} · Full tree grown`,
+                            badge: 'Grown',
+                            action: () => navigate('garden'),
+                          })
+                        } else if (total > done) {
+                          const nextTask = tasks.find((tk) => !tk.done)
+                          nItems.push({
+                            id: `pending-${t.id}`,
+                            title: `${total - done} task${total - done === 1 ? '' : 's'} left in ${t.name}`,
+                            meta: nextTask ? `Next: ${nextTask.title}` : s.name,
+                            badge: 'Pending',
+                            action: () => (nextTask ? openTeachForTopic(t.id, nextTask.id) : navigate('teach')),
+                          })
+                        }
+                      })
+                    })
+                    if (nItems.length === 0) {
+                      return (
+                        <section className="panel" style={{ textAlign: 'center', padding: '2rem 1rem' }}>
+                          <p className="record-meta" style={{ margin: 0 }}>All caught up! No notifications right now.</p>
+                        </section>
+                      )
+                    }
+                    return (
+                      <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+                        {nItems.map((it, idx) => (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={it.action}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              border: 'none',
+                              borderBottom: idx === nItems.length - 1 ? 'none' : '1px solid #f4f4f5',
+                              background: '#ffffff',
+                              padding: '0.9rem 1rem',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '0.75rem',
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#18181b' }}>{it.title}</div>
+                              <div style={{ fontSize: '0.78rem', color: '#71717a', marginTop: 2 }}>{it.meta}</div>
+                            </div>
+                            <span className="status-badge info" style={{ flexShrink: 0 }}>{it.badge}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </div>
               )}
 
-
               {view === 'settings' && (
-                <div className="stack-md">
-                  <div className="page-header">
-                    <div>
-                      <h1 className="page-title">Settings</h1>
-                      <p className="page-lead">Profile, timer defaults, and log exports.</p>
-                    </div>
-                    <div className="action-row">
-                      <a className="btn-secondary btn-sm" href="/api/export/?format=csv">
-                        <DownloadIcon />
-                        <span>CSV</span>
-                      </a>
-                      <a className="btn-secondary btn-sm" href="/api/export/?format=json">
-                        <DownloadIcon />
-                        <span>JSON</span>
-                      </a>
-                    </div>
-                  </div>
+                <div
+                  style={{
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif',
+                    maxWidth: 640,
+                    margin: '0 auto',
+                    padding: '0.25rem 0 2rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '1rem',
+                  }}
+                >
+                  {(() => {
+                    const q = settingsQuery.trim().toLowerCase()
+                    const sections = [
+                      {
+                        id: 'account',
+                        group: 'Your account',
+                        title: 'Personal details',
+                        keywords: 'profile display name email bio study track daily goal account',
+                        icon: (
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: 'focus',
+                        group: 'How you use Sproutly',
+                        title: 'Focus & study timer',
+                        keywords: 'focus break minutes timer compact dashboard auto pause',
+                        icon: (
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: 'notifications',
+                        group: 'How you use Sproutly',
+                        title: 'Notifications',
+                        keywords: 'notifications email alerts reminders study updates',
+                        icon: (
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: 'privacy',
+                        group: 'Your data & privacy',
+                        title: 'Privacy, cookies & export',
+                        keywords: 'privacy cookies consent export download json data tour guide',
+                        icon: (
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="11" width="18" height="10" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: 'about',
+                        group: 'More info & support',
+                        title: 'About & legal',
+                        keywords: 'privacy policy terms cookies legal about support',
+                        icon: (
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: 'danger',
+                        group: 'Login',
+                        title: 'Sign out & delete account',
+                        keywords: 'sign out logout delete account remove password danger',
+                        danger: true,
+                        icon: (
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" />
+                          </svg>
+                        ),
+                      },
+                    ]
 
-                  <div className="grid-12">
-                    <form className="span-7 panel form-stack" onSubmit={handleSaveProfile}>
-                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Profile</h2>
-                      <div className="field">
-                        <label htmlFor="prof-name">Display name</label>
-                        <input
-                          id="prof-name"
-                          type="text"
-                          className="form-control"
-                          value={profileForm.display_name}
-                          onChange={(e) => setProfileForm((p) => ({ ...p, display_name: e.target.value }))}
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="prof-track">Study track</label>
-                        <input
-                          id="prof-track"
-                          type="text"
-                          className="form-control"
-                          placeholder="e.g. Computer science, IELTS"
-                          value={profileForm.study_track}
-                          onChange={(e) => setProfileForm((p) => ({ ...p, study_track: e.target.value }))}
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="prof-goal">Daily study goal (minutes)</label>
-                        <input
-                          id="prof-goal"
-                          type="number"
-                          min={15}
-                          max={720}
-                          step={15}
-                          className="form-control"
-                          value={profileForm.daily_study_goal_minutes}
-                          onChange={(e) =>
-                            setProfileForm((p) => ({ ...p, daily_study_goal_minutes: Number(e.target.value) }))
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="prof-email">Email</label>
-                        <input
-                          id="prof-email"
-                          type="email"
-                          className="form-control"
-                          value={profileForm.email}
-                          onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))}
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="prof-bio">Bio</label>
-                        <textarea
-                          id="prof-bio"
-                          rows={2}
-                          className="form-control"
-                          value={profileForm.bio}
-                          onChange={(e) => setProfileForm((p) => ({ ...p, bio: e.target.value }))}
-                        />
-                      </div>
-                      <button type="submit" className="btn-primary">Save profile</button>
-                    </form>
+                    if (settingsSection) {
+                      const active = sections.find((s) => s.id === settingsSection)
+                      return (
+                        <>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.25rem' }}>
+                            <button
+                              type="button"
+                              aria-label="Back to Settings"
+                              onClick={() => setSettingsSection(null)}
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: 999,
+                                border: 'none',
+                                background: '#f5f6f7',
+                                color: '#18181b',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M15 18l-6-6 6-6" />
+                              </svg>
+                            </button>
+                            <h1 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, letterSpacing: '-0.02em', color: '#18181b' }}>
+                              {active?.title || 'Settings'}
+                            </h1>
+                          </div>
 
-                    <form className="span-5 panel form-stack" onSubmit={handleSaveSettings}>
-                      <h2 className="section-heading panel-header" style={{ marginBottom: 0 }}>Timer and alerts</h2>
-                      <div className="field">
-                        <label htmlFor="set-focus">Default focus block (min)</label>
-                        <input
-                          id="set-focus"
-                          type="number"
-                          min={5}
-                          max={180}
-                          step={5}
-                          className="form-control"
-                          value={settingsForm.focus_minutes_default}
-                          onChange={(e) =>
-                            setSettingsForm((p) => ({ ...p, focus_minutes_default: Number(e.target.value) }))
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="set-break">Default break (min)</label>
-                        <input
-                          id="set-break"
-                          type="number"
-                          min={1}
-                          max={60}
-                          className="form-control"
-                          value={settingsForm.break_minutes_default}
-                          onChange={(e) =>
-                            setSettingsForm((p) => ({ ...p, break_minutes_default: Number(e.target.value) }))
-                          }
-                        />
-                      </div>
+                          {settingsSection === 'account' && (
+                            <form className="form-stack ig-subform" onSubmit={handleSaveProfile}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '0.25rem' }}>
+                                <div style={{ width: 56, height: 56, borderRadius: 999, background: '#f2f3f5', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#097739', fontWeight: 700, fontSize: '1.1rem' }}>
+                                  {(profileForm.avatar_url || user?.profile?.avatar_url) ? (
+                                    <img src={profileForm.avatar_url || user?.profile?.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                  ) : getInitials(user)}
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                  <label htmlFor="ig-avatar-file" style={{ color: '#097739', fontSize: '0.88rem', fontWeight: 600, cursor: 'pointer', margin: 0 }}>
+                                    Change profile photo
+                                  </label>
+                                  <input
+                                    id="ig-avatar-file"
+                                    type="file"
+                                    accept="image/*"
+                                    style={{ display: 'none' }}
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0]
+                                      if (!file) return
+                                      try {
+                                        const dataUrl = await resizeAvatarFile(file)
+                                        setProfileForm((p) => ({ ...p, avatar_url: dataUrl }))
+                                      } catch {}
+                                    }}
+                                  />
+                                  {(profileForm.avatar_url || user?.profile?.avatar_url) && (
+                                    <button type="button" onClick={() => setProfileForm((p) => ({ ...p, avatar_url: '' }))} style={{ border: 'none', background: 'transparent', color: '#71717a', fontSize: '0.78rem', padding: 0, textAlign: 'left', cursor: 'pointer' }}>
+                                      Remove photo
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-gender">Gender (optional)</label>
+                                <select id="ig-gender" className="form-control" value={profileForm.gender || ''} onChange={(e) => setProfileForm((p) => ({ ...p, gender: e.target.value }))}>
+                                  <option value="">Prefer not to say</option>
+                                  <option value="Female">Female</option>
+                                  <option value="Male">Male</option>
+                                  <option value="Non-binary">Non-binary</option>
+                                  <option value="Other">Other</option>
+                                </select>
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-name">Display name</label>
+                                <input id="ig-name" type="text" className="form-control" value={profileForm.display_name} onChange={(e) => setProfileForm((p) => ({ ...p, display_name: e.target.value }))} />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-track">Study track</label>
+                                <input id="ig-track" type="text" className="form-control" value={profileForm.study_track} onChange={(e) => setProfileForm((p) => ({ ...p, study_track: e.target.value }))} />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-goal">Daily study goal (min)</label>
+                                <input id="ig-goal" type="number" className="form-control" value={profileForm.daily_study_goal_minutes} onChange={(e) => setProfileForm((p) => ({ ...p, daily_study_goal_minutes: e.target.value }))} />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-email">Email</label>
+                                <input id="ig-email" type="email" className="form-control" value={profileForm.email} onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))} />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-bio">Bio</label>
+                                <textarea id="ig-bio" rows={2} className="form-control" value={profileForm.bio} onChange={(e) => setProfileForm((p) => ({ ...p, bio: e.target.value }))} />
+                              </div>
+                              <button type="submit" className="btn-primary">Save profile</button>
+                            </form>
+                          )}
 
-                      <fieldset className="settings-group">
-                        <legend>Display and notifications</legend>
-                        <label className="checkbox-row">
+                          {settingsSection === 'focus' && (
+                            <form className="form-stack ig-subform" onSubmit={handleSaveSettings}>
+                              <div className="field">
+                                <label htmlFor="ig-focus">Default focus minutes</label>
+                                <input id="ig-focus" type="number" className="form-control" value={settingsForm.focus_minutes_default} onChange={(e) => setSettingsForm((p) => ({ ...p, focus_minutes_default: e.target.value }))} />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ig-break">Default break minutes</label>
+                                <input id="ig-break" type="number" className="form-control" value={settingsForm.break_minutes_default} onChange={(e) => setSettingsForm((p) => ({ ...p, break_minutes_default: e.target.value }))} />
+                              </div>
+                              <label className="checkbox-row" style={{ padding: '0.35rem 0' }}>
+                                <input type="checkbox" checked={settingsForm.compact_dashboard} onChange={(e) => setSettingsForm((p) => ({ ...p, compact_dashboard: e.target.checked }))} />
+                                <span>Compact dashboard</span>
+                              </label>
+                              <button type="submit" className="btn-primary">Save focus settings</button>
+                            </form>
+                          )}
+
+                          {settingsSection === 'notifications' && (
+                            <form className="form-stack ig-subform" onSubmit={handleSaveSettings}>
+                              <label className="checkbox-row" style={{ padding: '0.35rem 0' }}>
+                                <input type="checkbox" checked={settingsForm.email_notifications_enabled} onChange={(e) => setSettingsForm((p) => ({ ...p, email_notifications_enabled: e.target.checked }))} />
+                                <span>Email notifications</span>
+                              </label>
+                              <button type="submit" className="btn-primary">Save notification settings</button>
+                              <button type="button" className="btn-secondary" onClick={() => navigate('notifications')}>View notifications</button>
+                            </form>
+                          )}
+
+                          {settingsSection === 'privacy' && (
+                            <div className="ig-sublist">
+                              <button type="button" className="avatar-menu-item" style={{ borderRadius: 12, padding: '0.85rem 0.9rem' }} onClick={() => setShowCookieModal(true)}>
+                                <span>Cookie preferences</span>
+                              </button>
+                              <a href="/api/export/" className="avatar-menu-item" style={{ borderRadius: 12, padding: '0.85rem 0.9rem', textDecoration: 'none' }}>
+                                <span>Export study data (JSON)</span>
+                              </a>
+                              <button type="button" className="avatar-menu-item" style={{ borderRadius: 12, padding: '0.85rem 0.9rem' }} onClick={() => { setTutorialStep(0); setShowTutorial(true) }}>
+                                <span>Replay guided tour</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {settingsSection === 'about' && (
+                            <div className="ig-sublist">
+                              <a href="/privacy/" className="avatar-menu-item" style={{ borderRadius: 12, padding: '0.85rem 0.9rem', textDecoration: 'none' }}><span>Privacy policy</span></a>
+                              <a href="/terms/" className="avatar-menu-item" style={{ borderRadius: 12, padding: '0.85rem 0.9rem', textDecoration: 'none' }}><span>Terms of use</span></a>
+                              <a href="/cookies/" className="avatar-menu-item" style={{ borderRadius: 12, padding: '0.85rem 0.9rem', textDecoration: 'none' }}><span>Cookie policy</span></a>
+                            </div>
+                          )}
+
+                          {settingsSection === 'danger' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                              <button type="button" className="btn-secondary" style={{ width: '100%' }} onClick={handleLogout}>
+                                Sign out
+                              </button>
+                              <form className="form-stack" style={{ background: '#fef2f2', borderRadius: 18, padding: '1rem' }} onSubmit={handleDeleteAccount}>
+                                <strong style={{ color: '#b42318', fontSize: '0.92rem' }}>Delete account</strong>
+                                <input type="text" className="form-control" placeholder="Type DELETE to confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} />
+                                <input type="password" className="form-control" placeholder="Password (if set)" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+                                <button type="submit" className="btn-secondary" style={{ color: '#b42318', borderColor: '#fecaca' }}>
+                                  Permanently delete account
+                                </button>
+                              </form>
+                            </div>
+                          )}
+                        </>
+                      )
+                    }
+
+                    const filtered = sections.filter(
+                      (s) => !q || s.title.toLowerCase().includes(q) || s.group.toLowerCase().includes(q) || s.keywords.includes(q)
+                    )
+                    const groups = []
+                    filtered.forEach((item) => {
+                      let g = groups.find((x) => x.name === item.group)
+                      if (!g) {
+                        g = { name: item.group, items: [] }
+                        groups.push(g)
+                      }
+                      g.items.push(item)
+                    })
+
+                    return (
+                      <>
+                        <h1 style={{ margin: '0 0 0.1rem', fontSize: '1.55rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#18181b' }}>
+                          Settings
+                        </h1>
+
+                        <div style={{ position: 'relative' }}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8e8e93" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
+                            <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />
+                          </svg>
                           <input
-                            type="checkbox"
-                            checked={settingsForm.compact_dashboard}
-                            onChange={(e) =>
-                              setSettingsForm((p) => ({ ...p, compact_dashboard: e.target.checked }))
-                            }
+                            type="search"
+                            placeholder="Search"
+                            value={settingsQuery}
+                            onChange={(e) => setSettingsQuery(e.target.value)}
+                            style={{
+                              width: '100%',
+                              boxSizing: 'border-box',
+                              border: 'none',
+                              borderRadius: 12,
+                              background: '#efefef',
+                              padding: '0.62rem 0.9rem 0.62rem 2.35rem',
+                              fontSize: '0.95rem',
+                              color: '#18181b',
+                              outline: 'none',
+                            }}
                           />
-                          <span>Compact dashboard</span>
-                        </label>
-                        <label className="checkbox-row">
-                          <input
-                            type="checkbox"
-                            checked={settingsForm.email_notifications_enabled}
-                            onChange={(e) =>
-                              setSettingsForm((p) => ({ ...p, email_notifications_enabled: e.target.checked }))
-                            }
-                          />
-                          <span>Email reminders</span>
-                        </label>
-                      </fieldset>
+                        </div>
 
-                      <button type="submit" className="btn-primary">Save preferences</button>
-                    </form>
-                  </div>
+                        {groups.length > 0 ? (
+                          groups.map((g) => (
+                            <div key={g.name} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.25rem' }}>
+                              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#737373', padding: '0 0.35rem 0.15rem' }}>
+                                {g.name}
+                              </div>
+                              {g.items.map((it) => (
+                                <button
+                                  key={it.id}
+                                  type="button"
+                                  onClick={() => setSettingsSection(it.id)}
+                                  style={{
+                                    width: '100%',
+                                    border: 'none',
+                                    background: 'transparent',
+                                    borderRadius: 12,
+                                    padding: '0.72rem 0.55rem',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.75rem',
+                                    cursor: 'pointer',
+                                    color: it.danger ? '#b42318' : '#18181b',
+                                    textAlign: 'left',
+                                  }}
+                                >
+                                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', fontSize: '0.96rem', fontWeight: 500 }}>
+                                    {it.icon}
+                                    <span>{it.title}</span>
+                                  </span>
+                                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M9 18l6-6-6-6" />
+                                  </svg>
+                                </button>
+                              ))}
+                            </div>
+                          ))
+                        ) : (
+                          <p style={{ color: '#737373', fontSize: '0.9rem', textAlign: 'center', padding: '1.5rem 0' }}>
+                            No matching settings found.
+                          </p>
+                        )}
+                      </>
+                    )
+                  })()}
                 </div>
               )}
             </div>
@@ -3671,7 +4347,7 @@ export default function App() {
       {user && (
         <nav className="mobile-navigation" aria-label="Mobile navigation">
           <ul className="mobile-nav-list">
-            {primaryNavItems.map((item) => (
+            {primaryNavItems.filter((item) => item.id !== 'ranking').map((item) => (
               <li key={item.id}>
                 <a
                   href={item.path}
@@ -3688,7 +4364,7 @@ export default function App() {
         </nav>
       )}
 
-      {!(user && view === 'garden') && (
+      {!user && (
       <footer className="site-footer">
         <div className="content-container">
           <div className="footer-grid">
@@ -3981,6 +4657,7 @@ export default function App() {
           onClose={dismissTutorial}
         />
       )}
+      {view !== 'teach' && (
       <BleepAssistant
         user={user}
         view={view}
@@ -3989,6 +4666,16 @@ export default function App() {
         onNavigate={(target) => navigate(target)}
         onTeachTopic={(topicId) => openTeachForTopic(topicId)}
                     onFocusTopic={(topicId) => { setFocusTopicId(String(topicId)); navigate('focus') }}
+      />
+      )}
+      <PhotoCropperModal
+        file={cropState?.file || null}
+        onCancel={() => setCropState(null)}
+        onCrop={(dataUrl) => {
+          const cb = cropState?.onDone
+          setCropState(null)
+          if (cb) cb(dataUrl)
+        }}
       />
     </div>
   )

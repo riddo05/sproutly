@@ -294,12 +294,8 @@ export default function BleepAssistant({
           100% { border-radius: 56% 44% 52% 48% / 48% 58% 42% 52%; }
         }
         @keyframes bleepTwitch {
-          0%, 100% { transform: scale(1) translate3d(0, 0, 0) rotate(0deg); }
-          14%      { transform: scale(1.07, 0.96) translate3d(1px, -1px, 0) rotate(4deg); }
-          29%      { transform: scale(0.97, 1.06) translate3d(-1px, 1px, 0) rotate(-3deg); }
-          48%      { transform: scale(1.08) translate3d(0, -2px, 0) rotate(6deg); }
-          63%      { transform: scale(0.99, 1.03) translate3d(1.5px, 0.5px, 0) rotate(-4deg); }
-          82%      { transform: scale(1.05, 0.97) translate3d(-1px, -1px, 0) rotate(3deg); }
+          0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
+          50%      { transform: scale(1.035) translate3d(0, -2px, 0); }
         }
         @keyframes bleepSwirlA {
           0%   { transform: rotate(0deg) scale(1.18); }
@@ -337,8 +333,8 @@ export default function BleepAssistant({
             radial-gradient(circle at 26% 74%, rgba(167, 243, 208, 0.90), transparent 54%),
             radial-gradient(circle at 50% 50%, rgba(253, 186, 164, 0.86), rgba(224, 242, 254, 0.95));
           animation:
-            bleepMorph 5.4s ease-in-out infinite,
-            bleepTwitch 3.1s ease-in-out infinite,
+            bleepMorph 9s ease-in-out infinite,
+            bleepTwitch 5.5s ease-in-out infinite,
             bleepGlowPulse 2.6s ease-in-out infinite;
           will-change: transform, border-radius, box-shadow;
         }
@@ -503,7 +499,11 @@ export default function BleepAssistant({
               <div
                 style={{
                   flex: 1,
+                  minHeight: 0,
                   overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                  overscrollBehavior: 'contain',
+                  touchAction: 'pan-y',
                   padding: '8px 16px',
                   display: 'flex',
                   flexDirection: 'column',

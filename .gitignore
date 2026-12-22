@@ -12,3 +12,6 @@ media/
 .env*
 backups/
 Icon?
+.env.local
+.env.*.local
+frontend/dist/
