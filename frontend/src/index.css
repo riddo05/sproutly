@@ -7597,3 +7597,9 @@ html[data-theme="dark"] .topic-picker-right .status-badge {
   background: #2c2c2e !important;
   color: #f4f4f5 !important;
 }
+
+
+/* === Hide skip-to-main-content button (v69) === */
+.skip-link {
+  display: none !important;
+}
