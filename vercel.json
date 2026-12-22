@@ -31,11 +31,11 @@
       "dest": "sproutly/wsgi.py"
     },
     {
-      "src": "^/(assets|tiles)/(.*)$",
+      "src": "^/(assets|tiles|icons|\\.well-known)/(.*)$",
       "dest": "/frontend/$1/$2"
     },
     {
-      "src": "^/([^/]+\\.(?:png|svg|ico|js|css|json|txt|webp|jpg|jpeg))$",
+      "src": "^/([^/]+\\.(?:png|svg|ico|js|css|json|txt|webp|jpg|jpeg|html|xml|webmanifest))$",
       "dest": "/frontend/$1"
     },
     {
